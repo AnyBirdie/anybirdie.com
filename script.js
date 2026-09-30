@@ -55,7 +55,7 @@ const messages = document.getElementById('chat-messages');
 const form = document.getElementById('chat-form');
 const input = document.getElementById('chat-input');
 const suggestions = document.getElementById('chat-suggestions');
-const services = ['Course Games', 'Private Suites', 'Performance Range', 'Coaching', 'Memberships & Packages'];
+const services = ['Course Game', 'Practice Game', 'Private Suite', 'Coaching', 'Packages', 'Gift Cards', 'Celebration'];
 let booking = null;
 
 function addMessage(text, sender = 'assistant', link = null) {
@@ -105,18 +105,29 @@ function handleBooking(text) {
       const selected = services.find(service => service.toLowerCase() === value.toLowerCase()) || services.find(service => value.toLowerCase().includes(service.toLowerCase()));
       if (!selected) { addMessage('Please choose one of the experiences below, or type “cancel”.'); return; }
       booking.data.service = selected;
+      if (selected === 'Packages' || selected === 'Gift Cards') {
+        booking.step = 'details';
+        addMessage(`Tell me a little more about the ${selected.toLowerCase()} you have in mind, and I’ll prepare an enquiry for the team.`);
+        setSuggestions([]);
+        break;
+      }
       booking.step = 'location';
-      addMessage(`${selected} sounds great. Which location works for you? Performance Range is offered at Kitchener Road.`);
+      addMessage(`${selected} sounds great. Which location works for you? Practice Game is offered at Kitchener Road.`);
       setSuggestions(['Kitchener Road', 'East Coast Road']);
       break;
     }
     case 'location':
       if (!/kitchener|east coast/i.test(value)) { addMessage('Please choose Kitchener Road or East Coast Road.'); return; }
-      if (booking.data.service === 'Performance Range' && /east coast/i.test(value)) { addMessage('The Performance Range is offered at Kitchener Road. Would that work?'); setSuggestions(['Kitchener Road']); return; }
+      if (booking.data.service === 'Practice Game' && /east coast/i.test(value)) { addMessage('Practice Game with VIEW is offered at Kitchener Road. Would that work?'); setSuggestions(['Kitchener Road']); return; }
       booking.data.location = /kitchener/i.test(value) ? 'Kitchener Road' : 'East Coast Road';
       booking.step = 'date';
       addMessage('What date would you like? You can type something like “Friday, 25 September”.');
       setSuggestions([]);
+      break;
+    case 'details':
+      booking.data.details = value;
+      booking.step = 'name';
+      addMessage('Thanks. What name should we put on the enquiry?');
       break;
     case 'date':
       booking.data.date = value;
@@ -137,10 +148,12 @@ function handleBooking(text) {
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) { addMessage('That email address doesn’t look quite right. Please try again.'); return; }
       booking.data.email = value;
       const data = booking.data;
-      const subject = `AnyBirdie booking request — ${data.service}`;
-      const body = `Hi AnyBirdie,\n\nI would like to request a session.\n\nExperience: ${data.service}\nLocation: ${data.location}\nPreferred date: ${data.date}\nPreferred time: ${data.time}\nName: ${data.name}\nReply email: ${data.email}\n\nPlease let me know what is available.\n`;
+      const isEnquiry = Boolean(data.details);
+      const subject = `AnyBirdie ${isEnquiry ? 'enquiry' : 'booking request'} — ${data.service}`;
+      const body = ['Hi AnyBirdie,', '', `I would like to ${isEnquiry ? 'enquire about' : 'request a session for'} ${data.service}.`, '', `Experience: ${data.service}`, ...(isEnquiry ? [`Details: ${data.details}`] : [`Location: ${data.location}`, `Preferred date: ${data.date}`, `Preferred time: ${data.time}`]), `Name: ${data.name}`, `Reply email: ${data.email}`, '', 'Please let me know what is available.', ''].join('\n');
       const mailto = `mailto:team@anybirdie.com?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-      addMessage(`Thanks, ${data.name}. Your request is ready for ${data.service} at ${data.location} on ${data.date} around ${data.time}. Open the email draft below and send it to the team. Your session is only confirmed once they reply.`, 'assistant', mailto);
+      const summary = isEnquiry ? `Your ${data.service} enquiry is ready.` : `Your request is ready for ${data.service} at ${data.location} on ${data.date} around ${data.time}.`;
+      addMessage(`Thanks, ${data.name}. ${summary} Open the email draft below and send it to the team. Any booking is only confirmed once they reply.`, 'assistant', mailto);
       booking = null;
       setSuggestions(['What can I book?', 'Where are you located?', 'Book another session ↗']);
       break;
@@ -150,23 +163,32 @@ function handleBooking(text) {
 function answerQuestion(text) {
   const q = text.toLowerCase();
   if (/what can i book|what.*offer|which.*service/i.test(q)) {
-    addMessage('You can book Course Games, Private Suites, the Performance Range at Kitchener Road, or Coaching. Memberships & Packages are also available. Want to start a request?');
+    addMessage('Explore Course Game, Practice Game, Private Suite, Coaching, Packages, Gift Cards and Celebration. Practice Game with Uneekor VIEW is offered at Kitchener Road. Want to start a request?');
     setSuggestions(['Book a session ↗', 'Where are you located?']);
   } else if (/book|reserv|session|schedule|tee time/i.test(q)) { startBooking(); return; }
   else if (/where|location|address|kitchener|east coast/i.test(q)) {
-    addMessage('We have locations at Kitchener Road and East Coast Road in Singapore. Both offer Course Games and Private Suites; the Performance Range is at Kitchener Road.');
+    addMessage('We have locations at Kitchener Road and East Coast Road in Singapore. Both offer Course Game and Private Suite; Practice Game with VIEW is at Kitchener Road.');
     setSuggestions(['What can I book?', 'Book a session ↗']);
   } else if (/hour|open|late|night|24|when/i.test(q)) {
     addMessage('AnyBirdie is open 24 hours, day or night, in all weather.');
     setSuggestions(['What can I book?', 'Book a session ↗']);
   } else if (/price|cost|rate|package|membership/i.test(q)) {
-    addMessage('Memberships and packages are available. For current rates and availability, email team@anybirdie.com or ask me to start a booking request.');
+    addMessage('Packages are available. For current rates and details, email team@anybirdie.com or ask me to start an enquiry.');
+    setSuggestions(['Book a session ↗', 'What can I book?']);
+  } else if (/gift|present/i.test(q)) {
+    addMessage('AnyBirdie Gift Cards make a great present for a golfer. I can prepare an enquiry for the team with what you have in mind.');
+    setSuggestions(['Book a session ↗', 'What can I book?']);
+  } else if (/celebrat|birthday|party|event/i.test(q)) {
+    addMessage('Celebration brings golf and entertainment together in a private space. Tell me your preferred location and date and I can prepare a request.');
+    setSuggestions(['Book a session ↗', 'What can I book?']);
+  } else if (/gspro|gs pro|uneekor|view|practice/i.test(q)) {
+    addMessage('Course Game uses GSPro for 18-hole rounds on courses around the world. Practice Game uses Uneekor VIEW for a virtual range, shot data, ball-flight feedback and impact replay.');
     setSuggestions(['Book a session ↗', 'What can I book?']);
   } else if (/coach|lesson|learn|beginner/i.test(q)) {
     addMessage('Coaching is available with Syafiq Bin Rahiman, a local golf coach and member of the Singapore PGA. Want to start a coaching request?');
     setSuggestions(['Book a session ↗', 'What can I book?']);
   } else if (/service|offer|play|game|suite|range|golf|what can/i.test(q)) {
-    addMessage('You can explore Course Games, Private Suites, the Performance Range at Kitchener Road, Coaching, and Memberships & Packages. Which one sounds like you?');
+    addMessage('You can explore Course Game, Practice Game, Private Suite, Coaching, Packages, Gift Cards and Celebration. Which one sounds like you?');
     setSuggestions(['Book a session ↗', 'Where are you located?']);
   } else if (/contact|phone|email|support/i.test(q)) {
     addMessage('You can reach the team at team@anybirdie.com. Our 24 hour support numbers are +65 8772 7362 and +65 8772 7364.');
@@ -191,3 +213,49 @@ suggestions.addEventListener('click', event => {
   const button = event.target.closest('[data-prompt]');
   if (button) send(button.dataset.prompt);
 });
+
+// A small parallax response for the illustrated cards and hero golf ball.
+// Phone sensors are opt-in because iOS requires a user gesture for permission.
+const motionButton = document.getElementById('enable-motion');
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+const coarsePointer = window.matchMedia('(pointer: coarse)');
+const rootStyle = document.documentElement.style;
+let motionEnabled = false;
+function clamp(value, limit) { return Math.max(-limit, Math.min(limit, value)); }
+function applyMotion(x, y) {
+  rootStyle.setProperty('--motion-x', `${clamp(x, 16).toFixed(1)}px`);
+  rootStyle.setProperty('--motion-y', `${clamp(y, 16).toFixed(1)}px`);
+  rootStyle.setProperty('--motion-rot', `${(clamp(x, 16) / 8).toFixed(1)}deg`);
+}
+function onOrientation(event) {
+  if (event.gamma === null || event.beta === null) return;
+  applyMotion((clamp(event.gamma, 30) / 30) * 16, (clamp(event.beta - 45, 30) / 30) * 16);
+}
+if (!reducedMotion.matches) {
+  if (coarsePointer.matches && 'DeviceOrientationEvent' in window) {
+    motionButton.hidden = false;
+    motionButton.addEventListener('click', async () => {
+      if (motionEnabled) {
+        window.removeEventListener('deviceorientation', onOrientation);
+        motionEnabled = false;
+        applyMotion(0, 0);
+        motionButton.textContent = 'ENABLE MOTION ✳';
+        return;
+      }
+      try {
+        const permission = typeof DeviceOrientationEvent.requestPermission === 'function'
+          ? await DeviceOrientationEvent.requestPermission() : 'granted';
+        if (permission !== 'granted') throw new Error('Motion permission denied');
+        window.addEventListener('deviceorientation', onOrientation, { passive: true });
+        motionEnabled = true;
+        motionButton.textContent = 'MOTION ON ✳';
+      } catch {
+        motionButton.textContent = 'MOTION UNAVAILABLE';
+      }
+    });
+  } else if (!coarsePointer.matches) {
+    window.addEventListener('pointermove', event => {
+      applyMotion(((event.clientX / window.innerWidth) - .5) * 24, ((event.clientY / window.innerHeight) - .5) * 24);
+    }, { passive: true });
+  }
+}

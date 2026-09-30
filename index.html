@@ -34,6 +34,7 @@
     <section class="hero" aria-labelledby="hero-title">
       <div class="hero__image" role="img" aria-label="Golfer at the top of a swing against a black backdrop"></div>
       <div class="hero__grain"></div>
+      <div class="hero__motion-object" aria-hidden="true"><span class="hero__motion-ring"></span><span class="hero__motion-ball"></span></div>
       <div class="hero__content">
         <p class="eyebrow hero__eyebrow"><span class="green-dot"></span> YOUR GAME. YOUR TIME.</p>
         <h1 id="hero-title">Golf <em>anytime,</em><br>anywhere,<br><span>24 hours.</span></h1>
@@ -42,6 +43,7 @@
       </div>
       <div class="hero__bottom">
         <span>FULLY UNMANNED <span class="hero__bottom-separator">/</span> ALL WEATHER</span>
+        <button class="motion-button" id="enable-motion" type="button" hidden>ENABLE MOTION ✳</button>
         <a href="#services" class="scroll-cue">SCROLL TO EXPLORE <span aria-hidden="true">↓</span></a>
         <span>SINGAPORE <span class="hero__bottom-separator">/</span> DAY & NIGHT</span>
       </div>
@@ -66,29 +68,37 @@
       </div>
       <div class="carousel-viewport" id="carousel-viewport" aria-label="AnyBirdie services">
         <div class="carousel-track" id="carousel-track">
-          <article class="service-card" data-service="Course Games">
-            <div class="service-card__image"><img src="assets/simulator-bay.jpg" alt="Indoor golf simulator with seating" loading="lazy"><span class="service-card__number">01 / 05</span></div>
-            <div class="service-card__body"><p class="service-card__category">PLAY</p><h3>Course Games</h3><p>Take on world-class courses indoors. Play a full round, any hour, in your own weatherproof golf escape.</p><a href="#" class="service-card__link" data-placeholder-link aria-label="Explore Course Games, link coming soon">EXPLORE SERVICE <span aria-hidden="true">↗</span></a></div>
+          <article class="service-card" data-service="Course Game">
+            <div class="service-card__image"><span class="service-card__halo" aria-hidden="true"></span><img class="service-card__art" src="assets/icons/course.svg" alt="" loading="lazy"><span class="service-card__number">01 / 07</span></div>
+            <div class="service-card__body"><p class="service-card__category">PLAY THE WORLD</p><h3>Course Game</h3><p>Play 18 holes with GSPro’s global course library, realistic ball physics and local multiplayer formats including stroke play and scramble.</p><a href="#" class="service-card__link" data-placeholder-link aria-label="Explore Course Game, link coming soon">EXPLORE SERVICE <span aria-hidden="true">↗</span></a></div>
           </article>
-          <article class="service-card" data-service="Private Suites">
-            <div class="service-card__image"><img src="assets/private-suite.jpg" alt="Private golf suite with sofas and simulator" loading="lazy"><span class="service-card__number">02 / 05</span></div>
-            <div class="service-card__body"><p class="service-card__category">GATHER</p><h3>Private Suites</h3><p>Your own space to swing, unwind and spend time together, with comfort built into every session.</p><a href="#" class="service-card__link" data-placeholder-link aria-label="Explore Private Suites, link coming soon">EXPLORE SERVICE <span aria-hidden="true">↗</span></a></div>
+          <article class="service-card" data-service="Practice Game">
+            <div class="service-card__image"><span class="service-card__halo" aria-hidden="true"></span><img class="service-card__art" src="assets/icons/practice.svg" alt="" loading="lazy"><span class="service-card__number">02 / 07</span></div>
+            <div class="service-card__body"><p class="service-card__category">FIND YOUR EDGE</p><h3>Practice Game</h3><p>Train with Uneekor VIEW’s virtual range, shot data, ball-flight feedback and Club Optix impact replay to understand every strike.</p><a href="#" class="service-card__link" data-placeholder-link aria-label="Explore Practice Game, link coming soon">EXPLORE SERVICE <span aria-hidden="true">↗</span></a></div>
           </article>
-          <article class="service-card" data-service="Performance Range">
-            <div class="service-card__image"><img src="assets/simulator-bay.jpg" alt="Performance golf simulator screen and hitting bay" loading="lazy"><span class="service-card__number">03 / 05</span></div>
-            <div class="service-card__body"><p class="service-card__category">PRACTICE</p><h3>Performance Range</h3><p>Dial in your game with precision shot analysis and a focused practice setup at Kitchener Road.</p><a href="#" class="service-card__link" data-placeholder-link aria-label="Explore Performance Range, link coming soon">EXPLORE SERVICE <span aria-hidden="true">↗</span></a></div>
+          <article class="service-card" data-service="Private Suite">
+            <div class="service-card__image"><span class="service-card__halo" aria-hidden="true"></span><img class="service-card__art" src="assets/icons/suite.svg" alt="" loading="lazy"><span class="service-card__number">03 / 07</span></div>
+            <div class="service-card__body"><p class="service-card__category">MAKE IT YOURS</p><h3>Private Suite</h3><p>Book the entire venue. Switch the screen from golf to karaoke, football, Formula 1 or Netflix for time with family and friends.</p><a href="#" class="service-card__link" data-placeholder-link aria-label="Explore Private Suite, link coming soon">EXPLORE SERVICE <span aria-hidden="true">↗</span></a></div>
           </article>
           <article class="service-card" data-service="Coaching">
-            <div class="service-card__image"><img src="assets/coach-syafiq.jpg" alt="AnyBirdie golf coach Syafiq" loading="lazy"><span class="service-card__number">04 / 05</span></div>
-            <div class="service-card__body"><p class="service-card__category">IMPROVE</p><h3>Coaching</h3><p>Build a stronger swing with guidance from a local PGA coach, whatever your starting point.</p><a href="#" class="service-card__link" data-placeholder-link aria-label="Explore Coaching, link coming soon">EXPLORE SERVICE <span aria-hidden="true">↗</span></a></div>
+            <div class="service-card__image"><span class="service-card__halo" aria-hidden="true"></span><img class="service-card__art" src="assets/icons/coaching.svg" alt="" loading="lazy"><span class="service-card__number">04 / 07</span></div>
+            <div class="service-card__body"><p class="service-card__category">GET BETTER</p><h3>Coaching</h3><p>Work on your swing with guidance from local PGA coach Syafiq Bin Rahiman, whether you’re starting out or sharpening your game.</p><a href="#" class="service-card__link" data-placeholder-link aria-label="Explore Coaching, link coming soon">EXPLORE SERVICE <span aria-hidden="true">↗</span></a></div>
           </article>
-          <article class="service-card" data-service="Memberships & Packages">
-            <div class="service-card__image"><img src="assets/lounge-bay.jpg" alt="Comfortable seating beside an indoor golf simulator" loading="lazy"><span class="service-card__number">05 / 05</span></div>
-            <div class="service-card__body"><p class="service-card__category">COME BACK OFTEN</p><h3>Memberships & Packages</h3><p>Make more room for the game with flexible ways to play, practice and return.</p><a href="#" class="service-card__link" data-placeholder-link aria-label="Explore Memberships and Packages, link coming soon">EXPLORE SERVICE <span aria-hidden="true">↗</span></a></div>
+          <article class="service-card" data-service="Packages">
+            <div class="service-card__image"><span class="service-card__halo" aria-hidden="true"></span><img class="service-card__art" src="assets/icons/packages.svg" alt="" loading="lazy"><span class="service-card__number">05 / 07</span></div>
+            <div class="service-card__body"><p class="service-card__category">MORE TO PLAY</p><h3>Packages</h3><p>Make more room for golf with AnyBirdie packages designed for players who want to keep coming back.</p><a href="#" class="service-card__link" data-placeholder-link aria-label="Explore Packages, link coming soon">EXPLORE SERVICE <span aria-hidden="true">↗</span></a></div>
+          </article>
+          <article class="service-card" data-service="Gift Cards">
+            <div class="service-card__image"><span class="service-card__halo" aria-hidden="true"></span><img class="service-card__art" src="assets/icons/gift.svg" alt="" loading="lazy"><span class="service-card__number">06 / 07</span></div>
+            <div class="service-card__body"><p class="service-card__category">GIVE THE GAME</p><h3>Gift Cards</h3><p>Give someone a round they can look forward to. AnyBirdie gift cards make golf a memorable present.</p><a href="#" class="service-card__link" data-placeholder-link aria-label="Explore Gift Cards, link coming soon">EXPLORE SERVICE <span aria-hidden="true">↗</span></a></div>
+          </article>
+          <article class="service-card" data-service="Celebration">
+            <div class="service-card__image"><span class="service-card__halo" aria-hidden="true"></span><img class="service-card__art" src="assets/icons/celebration.svg" alt="" loading="lazy"><span class="service-card__number">07 / 07</span></div>
+            <div class="service-card__body"><p class="service-card__category">MAKE A DAY OF IT</p><h3>Celebration</h3><p>Bring your people together for a birthday, milestone or just because, with golf and entertainment in your own space.</p><a href="#" class="service-card__link" data-placeholder-link aria-label="Explore Celebration, link coming soon">EXPLORE SERVICE <span aria-hidden="true">↗</span></a></div>
           </article>
         </div>
       </div>
-      <div class="section-shell carousel-bottom"><span>DRAG OR USE THE ARROWS TO EXPLORE</span><div class="carousel-progress"><span id="carousel-current">01</span><span class="carousel-progress__line"></span><span>05</span></div></div>
+      <div class="section-shell carousel-bottom"><span>DRAG OR USE THE ARROWS TO EXPLORE</span><div class="carousel-progress"><span id="carousel-current">01</span><span class="carousel-progress__line"></span><span>07</span></div></div>
     </section>
 
     <section class="concierge" id="concierge" aria-labelledby="concierge-title">
