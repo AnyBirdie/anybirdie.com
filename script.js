@@ -55,7 +55,7 @@ const messages = document.getElementById('chat-messages');
 const form = document.getElementById('chat-form');
 const input = document.getElementById('chat-input');
 const suggestions = document.getElementById('chat-suggestions');
-const services = ['Course Game', 'Practice Game', 'Private Suite', 'Coaching', 'Packages', 'Gift Cards', 'Celebration'];
+const services = ['Cross Game', 'Practice Range', 'Private Suite', 'Coaching', 'Packages', 'Gift Cards', 'Celebration'];
 let booking = null;
 
 function addMessage(text, sender = 'assistant', link = null) {
@@ -112,13 +112,13 @@ function handleBooking(text) {
         break;
       }
       booking.step = 'location';
-      addMessage(`${selected} sounds great. Which location works for you? Practice Game is offered at Kitchener Road.`);
+      addMessage(`${selected} sounds great. Which location works for you? Practice Range is offered at Kitchener Road.`);
       setSuggestions(['Kitchener Road', 'East Coast Road']);
       break;
     }
     case 'location':
       if (!/kitchener|east coast/i.test(value)) { addMessage('Please choose Kitchener Road or East Coast Road.'); return; }
-      if (booking.data.service === 'Practice Game' && /east coast/i.test(value)) { addMessage('Practice Game with VIEW is offered at Kitchener Road. Would that work?'); setSuggestions(['Kitchener Road']); return; }
+      if (booking.data.service === 'Practice Range' && /east coast/i.test(value)) { addMessage('Practice Range with VIEW is offered at Kitchener Road. Would that work?'); setSuggestions(['Kitchener Road']); return; }
       booking.data.location = /kitchener/i.test(value) ? 'Kitchener Road' : 'East Coast Road';
       booking.step = 'date';
       addMessage('What date would you like? You can type something like “Friday, 25 September”.');
@@ -163,11 +163,11 @@ function handleBooking(text) {
 function answerQuestion(text) {
   const q = text.toLowerCase();
   if (/what can i book|what.*offer|which.*service/i.test(q)) {
-    addMessage('Explore Course Game, Practice Game, Private Suite, Coaching, Packages, Gift Cards and Celebration. Practice Game with Uneekor VIEW is offered at Kitchener Road. Want to start a request?');
+    addMessage('Explore Cross Game, Practice Range, Private Suite, Coaching, Packages, Gift Cards and Celebration. Practice Range with Uneekor VIEW is offered at Kitchener Road. Want to start a request?');
     setSuggestions(['Book a session ↗', 'Where are you located?']);
   } else if (/book|reserv|session|schedule|tee time/i.test(q)) { startBooking(); return; }
   else if (/where|location|address|kitchener|east coast/i.test(q)) {
-    addMessage('We have locations at Kitchener Road and East Coast Road in Singapore. Both offer Course Game and Private Suite; Practice Game with VIEW is at Kitchener Road.');
+    addMessage('We have locations at Kitchener Road and East Coast Road in Singapore. Both offer Cross Game and Private Suite; Practice Range with VIEW is at Kitchener Road.');
     setSuggestions(['What can I book?', 'Book a session ↗']);
   } else if (/hour|open|late|night|24|when/i.test(q)) {
     addMessage('AnyBirdie is open 24 hours, day or night, in all weather.');
@@ -182,13 +182,13 @@ function answerQuestion(text) {
     addMessage('Celebration brings golf and entertainment together in a private space. Tell me your preferred location and date and I can prepare a request.');
     setSuggestions(['Book a session ↗', 'What can I book?']);
   } else if (/gspro|gs pro|uneekor|view|practice/i.test(q)) {
-    addMessage('Course Game uses GSPro for 18-hole rounds on courses around the world. Practice Game uses Uneekor VIEW for a virtual range, shot data, ball-flight feedback and impact replay.');
+    addMessage('Cross Game uses GSPro for 18-hole rounds on courses around the world. Practice Range uses Uneekor VIEW for a virtual range, shot data, ball-flight feedback and impact replay.');
     setSuggestions(['Book a session ↗', 'What can I book?']);
   } else if (/coach|lesson|learn|beginner/i.test(q)) {
     addMessage('Coaching is available with Syafiq Bin Rahiman, a local golf coach and member of the Singapore PGA. Want to start a coaching request?');
     setSuggestions(['Book a session ↗', 'What can I book?']);
   } else if (/service|offer|play|game|suite|range|golf|what can/i.test(q)) {
-    addMessage('You can explore Course Game, Practice Game, Private Suite, Coaching, Packages, Gift Cards and Celebration. Which one sounds like you?');
+    addMessage('You can explore Cross Game, Practice Range, Private Suite, Coaching, Packages, Gift Cards and Celebration. Which one sounds like you?');
     setSuggestions(['Book a session ↗', 'Where are you located?']);
   } else if (/contact|phone|email|support/i.test(q)) {
     addMessage('You can reach the team at team@anybirdie.com. Our 24 hour support numbers are +65 8772 7362 and +65 8772 7364.');
