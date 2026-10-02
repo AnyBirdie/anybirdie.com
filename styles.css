@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Quicksand:wght@400;500;600;700&display=swap');
 
 :root{--black:#080908;--ink:#171a16;--cream:#f2f1ec;--white:#fff;--lime:#c7f568;--muted:#9a9d96;--font:'roc-grotesk','DM Sans',Arial,sans-serif;scroll-behavior:smooth}
 *{box-sizing:border-box}html{scroll-padding-top:80px}body{margin:0;background:var(--black);color:#fff;font-family:var(--font);-webkit-font-smoothing:antialiased}button,input{font:inherit}button,a{-webkit-tap-highlight-color:transparent}a{color:inherit;text-decoration:none}button{cursor:pointer}button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--lime);outline-offset:4px}em{font-style:normal;color:var(--lime)}.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}.section-shell{width:min(100% - 92px,1440px);margin-inline:auto}.eyebrow{font-size:11px;letter-spacing:.18em;font-weight:700;display:flex;align-items:center;gap:11px;margin:0 0 24px}.green-dot{width:7px;height:7px;border-radius:50%;background:var(--lime);display:inline-block;box-shadow:0 0 16px var(--lime)}
@@ -69,3 +69,6 @@
 .gallery__note{font-size:11px;color:#657160;letter-spacing:.04em;margin:23px 0 0}
 @media(max-width:760px){.gallery{padding:55px 0 75px}.gallery__heading{display:block;padding:55px 0 34px}.gallery h2{font-size:clamp(52px,11vw,76px)}.gallery__heading>p{font-size:14px;margin:24px 0 0}.gallery__grid{grid-template-columns:1fr;gap:24px}.gallery__column{gap:24px}.gallery__column--offset{padding-top:0}.gallery-card figcaption{padding:23px 23px 26px}.gallery-card__media--portrait{aspect-ratio:1.02}.gallery__note{line-height:1.5}}
 @media(prefers-reduced-motion:reduce){.gallery-card__media img{transition:none}.gallery-card:hover .gallery-card__media img{transform:none}}
+
+/* Keep the brand wordmarks in Quicksand while the rest of the site uses Roc Grotesk. */
+.wordmark,.footer__wordmark{font-family:'Quicksand',Arial,sans-serif}
