@@ -1,6 +1,7 @@
 /* Discover is a scrolling page. The entrance keeps its one-screen layout. */
 #explore {
   display: block;
+  align-content: start;
   padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
   overflow: hidden auto;
   overscroll-behavior-y: contain;
@@ -29,9 +30,9 @@
 .explore-header .width, .section-top, .explore-end { justify-content: space-between; }
 .explore-header .width { min-height: clamp(76px, 11vh, 104px); }
 .explore-header nav { gap: clamp(16px, 2.3vw, 36px); }
-.explore-header nav button, .subtle, .explore-end { color: var(--muted); font-size: .9rem; }
+.explore-header nav button, .explore-end { color: var(--muted); font-size: .9rem; }
 .explore-header nav button { padding: 10px 0; }
-.explore-header nav button:hover, .subtle:hover, .explore-end a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 5px; }
+.explore-header nav button:hover, .explore-end a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 5px; }
 .explorer .intro-grid { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: var(--gap); padding-top: clamp(10px, 3vh, 38px); }
 .intro-copy { padding-block: 36px; }
 .explorer h1 { margin: 20px 0 28px; font-size: clamp(3.65rem, 6.6vw, 6rem); letter-spacing: -.065em; line-height: .99; }
@@ -152,6 +153,6 @@
   .offer { flex-basis: 92%; }
 }
 @media(prefers-reduced-motion: reduce) {
-  .walk-scroll, #how .subtle { display: none; }
+  .walk-scroll { display: none; }
   .explorer .walk-text { position: static; width: 84% !important; height: auto; overflow: visible; clip-path: none; line-height: 2; }
 }

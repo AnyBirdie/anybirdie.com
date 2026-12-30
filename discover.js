@@ -151,21 +151,21 @@
   new ResizeObserver(syncRail).observe(rail);
 
   const photos = [
-    ["assets/gallery/katong-exterior.jpg", "Katong", "East Coast Road"],
-    ["assets/gallery/private-suite.jpg", "Lounge", "Clubhouse lounge"],
-    ["assets/discover/course-room.webp", "Bay 1", "Bay 1 · Example layout"],
-    ["assets/discover/pantry.webp", "Pantry", "Pantry · Concept image"],
-    ["assets/gallery/kitchener-exterior.jpg", "Kitchener", "Kitchener Road"],
-    ["assets/gallery/simulator-lounge.jpg", "Bay 2", "Bay 2 · Example layout"],
-    ["assets/discover/tee-box.webp", "Bay 1", "Bay 1 · Example session"],
-    ["assets/discover/membership.webp", "Bay 2", "Bay 2 · Concept image"]
+    ["assets/gallery/katong-exterior.jpg", "Katong", "East Coast Road", 640, 360],
+    ["assets/gallery/private-suite.jpg", "Lounge", "Clubhouse lounge", 1500, 2000],
+    ["assets/discover/course-room.webp", "Bay 1", "Bay 1 · Example layout", 1209, 680],
+    ["assets/discover/pantry.webp", "Pantry", "Pantry · Concept image", 900, 1125],
+    ["assets/gallery/kitchener-exterior.jpg", "Kitchener", "Kitchener Road", 1500, 939],
+    ["assets/gallery/simulator-lounge.jpg", "Bay 2", "Bay 2 · Example layout", 1500, 2000],
+    ["assets/discover/tee-box.webp", "Bay 1", "Bay 1 · Example session", 1300, 1948],
+    ["assets/discover/membership.webp", "Bay 2", "Bay 2 · Concept image", 900, 1125]
   ];
   const viewer = find("#photo-view");
-  for (const [src, tag, name] of photos) {
+  for (const [src, tag, name, width, height] of photos) {
     const tile = document.createElement("button");
     tile.className = "tile";
     tile.dataset.tag = tag;
-    tile.innerHTML = '<img loading="lazy" src="' + src + '" alt=""><span>' + name + '</span>';
+    tile.innerHTML = `<img loading="lazy" width="${width}" height="${height}" src="${src}" alt=""><span>${name}</span>`;
     tile.onclick = () => {
       viewer.querySelector("img").src = src;
       viewer.querySelector("img").alt = name;
