@@ -146,7 +146,7 @@ window.addEventListener("keydown", event => {
   if (!intro.hidden && ["Enter", " ", "Escape", "Tab"].includes(event.key)) {
     if (event.key !== "Tab") event.preventDefault();
     showHome();
-  } else if (event.key === "Escape") {
+  } else if (event.key === "Escape" && location.hash !== "#sessions") {
     if (location.hash && history.state?.fromEntrance) history.back();
     else if (home.hidden || location.hash) {
       history.replaceState(null, "", location.pathname + location.search);

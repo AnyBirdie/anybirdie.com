@@ -4,11 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#000000">
+  <meta name="availability-api" content="">
   <meta name="description" content="Welcome to AnyBirdie. Make a booking, discover AnyBirdie or contact support.">
   <title>AnyBirdie</title>
   <link rel="icon" href="assets/entrance/monogram.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=welcome">
-  <script src="script.js?v=welcome" defer></script>
+  <link rel="stylesheet" href="styles.css?v=sessions">
+  <link rel="stylesheet" href="booking.css?v=sessions">
+  <script src="script.js?v=sessions" defer></script>
+  <script src="booking.js?v=sessions" defer></script>
 </head>
 <body>
   <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -46,13 +49,50 @@
     </header>
 
     <main aria-label="Choose an option">
-      <a class="panel booking" data-route="booking" href="#booking">
-        <span class="scene"><img src="assets/entrance/putt.svg" width="600" height="420" alt="" draggable="false"></span>
-        <span class="action">
-          <span class="label">Make a Booking</span>
-          <span class="indicator" aria-hidden="true"><svg><use href="#arrow"/></svg></span>
-        </span>
-      </a>
+      <div class="booking-space">
+        <button class="panel booking" type="button">
+          <span class="scene"><img src="assets/entrance/putt.svg" width="600" height="420" alt="" draggable="false"></span>
+          <span class="action">
+            <span class="label">Make a Booking</span>
+            <span class="indicator" aria-hidden="true"><svg><use href="#arrow"/></svg></span>
+          </span>
+        </button>
+        <div class="venues" hidden role="group" aria-label="Choose a location">
+          <button class="venue" data-venue="katong">
+            <img src="assets/gallery/katong-exterior.jpg" alt="">
+            <span class="action">Katong<span class="indicator"><svg aria-hidden="true"><use href="#arrow"/></svg></span></span>
+          </button>
+          <button class="venue" data-venue="kitchener">
+            <img src="assets/gallery/kitchener-exterior.jpg" alt="">
+            <span class="action">Kitchener<span class="indicator"><svg aria-hidden="true"><use href="#arrow"/></svg></span></span>
+          </button>
+          <button class="round close-venues" aria-label="Close location selection">×</button>
+        </div>
+        <section class="panel calendar" hidden aria-label="Choose a date">
+          <div class="calendar-title">
+            <button class="round reverse" id="change-venue" aria-label="Change location"><svg><use href="#arrow"/></svg></button>
+            <h2 id="venue-name"></h2>
+          </div>
+          <div class="month">
+            <div class="month-nav">
+              <button class="round reverse" id="previous-month" aria-label="Previous month"><svg><use href="#arrow"/></svg></button>
+              <h3 id="month-label" aria-live="polite"></h3>
+              <button class="round" id="next-month" aria-label="Next month"><svg><use href="#arrow"/></svg></button>
+            </div>
+            <div class="week" aria-hidden="true"><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span><span>Su</span></div>
+            <div id="days"></div>
+          </div>
+          <button id="submit-day" class="solid" disabled>Submit</button>
+        </section>
+        <section class="panel loading" hidden aria-label="Checking availability">
+          <button class="round loading-back reverse" aria-label="Back to calendar"><svg><use href="#arrow"/></svg></button>
+          <div class="loader-art" aria-hidden="true">
+            <div class="orbit"><i></i><i></i><i></i><div class="sphere"></div></div>
+          </div>
+          <p id="load-message" role="status"></p>
+          <button id="retry-day" class="solid" hidden>Try again</button>
+        </section>
+      </div>
       <a class="panel discover" data-route="discover" href="#discover">
         <span class="scene"><img src="assets/entrance/bays.svg" width="600" height="420" alt="" draggable="false"></span>
         <span class="action">
@@ -73,6 +113,23 @@
         <span class="label">Contact Support</span>
       </button>
     </footer>
+    <section id="schedule" hidden aria-label="Session times">
+      <div class="schedule-head">
+        <button id="change-day" class="round reverse" aria-label="Return to calendar"><svg><use href="#arrow"/></svg></button>
+        <div><h2 id="schedule-title"></h2><p id="time-zone"></p></div>
+        <div class="day-nav">
+          <button id="prev-day" class="round reverse" aria-label="Previous day"><svg><use href="#arrow"/></svg></button>
+          <button id="next-day" class="round" aria-label="Next day"><svg><use href="#arrow"/></svg></button>
+        </div>
+      </div>
+      <div id="timeline" tabindex="0" aria-label="Scroll for earlier or later sessions"></div>
+      <aside id="basket" aria-label="Selected sessions"></aside>
+      <button id="review" class="solid"></button>
+    </section>
+    <dialog id="picker" aria-labelledby="picker-heading">
+      <div id="picker-content"></div>
+      <button class="round close-picker" aria-label="Close">×</button>
+    </dialog>
   </div>
   <div class="sr-only" role="status" id="status"></div>
 </body>
