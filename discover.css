@@ -51,9 +51,6 @@
 .totals > div { display: grid; align-content: center; padding: clamp(24px, 4vw, 58px); gap: 10px; }
 .totals strong { font-size: clamp(3.2rem, 7vw, 6.5rem); letter-spacing: -.06em; font-weight: 400; line-height: 1.08; }
 .totals span { color: var(--muted); }
-.explorer details { margin-top: 20px; color: var(--muted); font-size: .9rem; }
-.explorer summary { cursor: pointer; width: fit-content; }
-.explorer details p { padding-top: 12px; max-width: 68ch; }
 .local { padding: clamp(32px, 5vw, 76px); display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 8%; }
 .explorer .local h2 { margin: 18px 0; max-width: 14ch; }
 .local p { max-width: 39ch; }
