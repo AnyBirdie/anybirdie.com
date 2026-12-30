@@ -63,16 +63,34 @@ function showDestination(button) {
 
 async function welcome() {
   const id = ++sequence;
-  const duration = reduced.matches ? 850 : 2000;
   const content = intro.querySelector(".intro-content");
+  const word = content.querySelector("img");
+  await word.decode().catch(() => {}); // Allow the alt text to appear if the SVG fails.
+  if (id !== sequence) return;
+
+  const still = reduced.matches;
   const fade = content.animate([
-    { opacity: 0 }, { opacity: 1, offset: .3 },
-    { opacity: 1, offset: .76 }, { opacity: 0 }
-  ], { duration, delay: reduced.matches ? 0 : 100, easing: "ease-in-out", fill: "both" });
-  if (!reduced.matches) {
-    intro.querySelector("p").animate(
+    { opacity: 0, easing: "ease-out" }, { opacity: 1, offset: .11 },
+    { opacity: 1, offset: .87, easing: "ease-in" }, { opacity: 0 }
+  ], { duration: still ? 2500 : 4400, fill: "both" });
+  if (!still) {
+    // Each stop falls in the gap between letters of the original outlined wordmark.
+    const stops = [0, 15.1, 27.5, 40.5, 55.2, 59.9, 68.6, 81.4, 86.2, 100];
+    const typing = { delay: 360, duration: 990, fill: "backwards" };
+    word.animate(stops.map(x => ({
+      clipPath: `inset(0 ${100 - x}% 0 0)`, easing: "step-end"
+    })), typing);
+    const caret = content.querySelector(".caret");
+    caret.animate(stops.map(x => ({ left: x + "%", easing: "step-end" })), {
+      ...typing, fill: "forwards"
+    });
+    caret.animate([
+      { opacity: 0 }, { opacity: 1, offset: .09 },
+      { opacity: 1, offset: .82 }, { opacity: 0 }
+    ], { delay: typing.delay, duration: typing.duration + 320 });
+    content.querySelector(".intro-message").animate(
       [{ opacity: 0 }, { opacity: 1 }],
-      { duration: 450, delay: 420, fill: "backwards" }
+      { duration: 480, delay: typing.delay + typing.duration + 120, fill: "backwards" }
     );
   }
   await fade.finished;
