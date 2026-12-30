@@ -8,10 +8,14 @@
   <meta name="description" content="Welcome to AnyBirdie. Make a booking, discover AnyBirdie or contact support.">
   <title>AnyBirdie</title>
   <link rel="icon" href="assets/entrance/monogram.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=sessions">
-  <link rel="stylesheet" href="booking.css?v=sessions">
-  <script src="script.js?v=sessions" defer></script>
-  <script src="booking.js?v=sessions" defer></script>
+  <link rel="apple-touch-icon" href="assets/entrance/app-180.png">
+  <link rel="manifest" href="app.webmanifest">
+  <link rel="stylesheet" href="styles.css?v=putt-slots">
+  <link rel="stylesheet" href="booking.css?v=putt-slots">
+  <script src="install.js?v=1" defer></script>
+  <script src="script.js?v=putt-slots" defer></script>
+  <script src="putting.js?v=putt-slots" defer></script>
+  <script src="booking.js?v=putt-slots" defer></script>
 </head>
 <body>
   <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -32,6 +36,15 @@
   </div>
 
   <div class="home" id="home" inert>
+    <aside id="announcement" aria-label="Announcement" hidden>
+      <button id="install-app" type="button">Install AnyBirdie as an app</button>
+      <button id="dismiss-announcement" type="button" aria-label="Close announcement">×</button>
+    </aside>
+    <dialog id="install-help" aria-labelledby="install-heading">
+      <h2 id="install-heading">Install AnyBirdie</h2>
+      <p></p>
+      <form method="dialog"><button class="solid">Got it</button></form>
+    </dialog>
     <header>
       <h1 class="brand"><img class="sand" src="assets/entrance/logotype-short.svg" alt="AnyBirdie"><img class="charcoal" src="assets/entrance/logotype-short-dark.svg" alt="AnyBirdie"></h1>
       <label class="appearance">
@@ -50,13 +63,87 @@
 
     <main aria-label="Choose an option">
       <div class="booking-space">
-        <button class="panel booking" type="button">
-          <span class="scene"><img src="assets/entrance/putt.svg" width="600" height="420" alt="" draggable="false"></span>
-          <span class="action">
-            <span class="label">Make a Booking</span>
-            <span class="indicator" aria-hidden="true"><svg><use href="#arrow"/></svg></span>
-          </span>
-        </button>
+        <div class="putting-card">
+          <button class="panel booking" type="button">
+            <span class="scene">
+              <svg class="putt" viewBox="0 0 600 420" aria-hidden="true">
+                <defs>
+                  <path id="island" d="M49 249C43 216 85 183 147 172S257 169 309 144C361 118 444 115 505 145S573 218 533 254C499 286 424 288 373 316S221 357 143 331C95 315 53 286 49 249Z"/>
+                  <path id="green" d="M99 256C97 227 148 211 214 207S292 173 344 157C409 137 492 155 511 188C535 232 463 250 404 257C331 267 332 304 254 312C183 319 101 297 99 256Z"/>
+                  <linearGradient id="side">
+                    <stop stop-color="#44534a"/><stop offset=".09" stop-color="#303f33"/><stop offset=".33" stop-color="#1e2d25"/><stop offset=".66" stop-color="#112018"/><stop offset=".86" stop-color="#253027"/><stop offset="1" stop-color="#0a1411"/>
+                  </linearGradient>
+                  <linearGradient id="fringe" x2=".8" y2="1">
+                    <stop stop-color="#89a483"/><stop offset=".5" stop-color="#516f51"/><stop offset="1" stop-color="#354d40"/>
+                  </linearGradient>
+                  <linearGradient id="grass" x2=".9" y2=".7">
+                    <stop stop-color="#c3d2a9"/><stop offset=".5" stop-color="#a3bb8b"/><stop offset="1" stop-color="#688e68"/>
+                  </linearGradient>
+                  <linearGradient id="sand" x2=".2" y2="1">
+                    <stop stop-color="#796e57"/><stop offset=".34" stop-color="#d7c7a5"/><stop offset="1" stop-color="#f5e9cd"/>
+                  </linearGradient>
+                  <linearGradient id="pole">
+                    <stop stop-color="#80827f"/><stop offset=".31" stop-color="#fff"/><stop offset="1" stop-color="#7f8683"/>
+                  </linearGradient>
+                  <linearGradient id="silk" x1="0" y1=".25" x2=".95" y2=".52">
+                    <stop stop-color="#b5a68c"/><stop offset=".32" stop-color="#fff5e0"/><stop offset=".68" stop-color="#c2b59b"/><stop offset="1" stop-color="#fff0d0"/>
+                  </linearGradient>
+                  <radialGradient id="ceramic" cx=".28" cy=".25" r=".76">
+                    <stop stop-color="white"/><stop offset=".4" stop-color="#f9f9f8"/><stop offset=".73" stop-color="#dbdeda"/><stop offset=".95" stop-color="#959b9a"/><stop offset="1" stop-color="#b7bdb7"/>
+                  </radialGradient>
+                  <radialGradient id="shadow"><stop stop-opacity=".59"/><stop offset="1" stop-opacity="0"/></radialGradient>
+                  <pattern id="cut" patternUnits="userSpaceOnUse" width="62" height="60" patternTransform="skewX(-43)">
+                    <path fill="#e4ffd9" opacity=".10" d="M0 0h31v60H0z"/>
+                  </pattern>
+                  <pattern id="dimples" patternUnits="userSpaceOnUse" width="5" height="8.6">
+                    <g fill="#333" opacity=".35"><circle cx="1" cy="1" r="1"/><circle cx="3.5" cy="5.3" r="1"/></g>
+                    <g opacity=".8" fill="white"><circle cx="1.3" cy="1.5" r=".9"/><circle cx="3.8" cy="5.8" r=".9"/></g>
+                  </pattern>
+                  <clipPath id="cup"><path d="M145 165H445V310H408V218Q384 241 358 218V310H145Z"/></clipPath>
+                  <clipPath id="shell"><circle r="16"/></clipPath>
+                </defs>
+                <ellipse fill="url(#shadow)" opacity=".65" cx="299" cy="354" rx="288" ry="60"/>
+                <use href="#island" y="24" fill="#111c18" stroke="#0f1815" stroke-width="2"/>
+                <path fill="url(#side)" d="M49 246v26c4 38 47 67 94 83 78 26 179 13 230-15s126-30 160-62q26-25 24-46v-26L445 174H159Z"/>
+                <use href="#island" y="3" fill="url(#side)"/>
+                <use href="#island" fill="url(#fringe)" stroke="#9bae85" stroke-width="1.2"/>
+                <use href="#green" fill="none" stroke="#80a272" stroke-width="23" opacity=".43"/>
+                <use href="#green" fill="url(#grass)"/>
+                <use href="#green" fill="url(#cut)"/>
+                <path fill="#324b39" d="M107 206c-4-12 35-25 66-24 28 1 18 13-3 14-31 2-29 14-48 15q-13 1-15-5Z"/>
+                <path fill="url(#sand)" d="M110 206c1-7 38-21 62-20 21 1 15 8-4 10-26 2-29 14-46 15q-12 0-12-5Z"/>
+                <path fill="#273c2d" d="M391 281c3-12 28-11 53-17 17-4 28-14 44-12 20 3 5 19-18 21-38 4-48 18-68 18-9 0-13-4-11-10Z"/>
+                <path fill="url(#sand)" d="M393 285c4-11 34-10 55-16 22-6 27-15 42-13 15 3-3 15-21 17-36 4-49 18-67 18-5 0-11-2-9-6Z"/>
+                <path d="M392 219l89 20-2 2-90-19z" fill="#182b1e" opacity=".44"/>
+                <ellipse cx="383" cy="219" rx="23" ry="10.4" fill="#ebeee1"/>
+                <ellipse cx="383" cy="218" rx="22.5" ry="9.5" fill="#17251c"/>
+                <path d="M362 221q21-8 42 0-22 13-42 0Z" fill="#0d1310"/>
+                <rect x="389" y="50" width="4" height="176" rx="2" fill="url(#pole)"/>
+                <path d="M391 216v-25m0-23v-25m0-22V96" fill="none" stroke="#222b25" stroke-width="4"/>
+                <g class="putt-flag">
+                  <path d="M390 51C423 39 433 76 481 64 454 80 425 76 390 99Z" fill="url(#silk)"/>
+                  <path d="M390 51C423 39 433 76 481 64" fill="none" stroke="#fff" stroke-width="1.3"/>
+                </g>
+                <circle cx="391" cy="48" r="3.5" fill="#d1d4ce"/>
+                <g class="putt-track">
+                  <g class="putt-ball">
+                    <g class="putt-shadow">
+                      <ellipse cx="11" cy="15" rx="29" ry="9" fill="url(#shadow)" opacity=".8"/>
+                      <ellipse cy="15" rx="16" ry="5" fill="url(#shadow)"/>
+                    </g>
+                    <circle r="16" fill="url(#ceramic)"/>
+                    <g clip-path="url(#shell)"><rect class="putt-texture" x="-24" y="-24" width="48" height="48" opacity=".75" fill="url(#dimples)"/></g>
+                  </g>
+                </g>
+              </svg>
+            </span>
+            <span class="action">
+              <span class="label">Make a Booking</span>
+              <span class="indicator" aria-hidden="true"><svg><use href="#arrow"/></svg></span>
+            </span>
+          </button>
+          <button class="enable-tilt" type="button" hidden>Enable tilt</button>
+        </div>
         <div class="venues" hidden role="group" aria-label="Choose a location">
           <button class="venue" data-venue="katong">
             <img src="assets/gallery/katong-exterior.jpg" alt="">

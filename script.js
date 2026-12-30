@@ -44,6 +44,7 @@ function showHome() {
   home.getBoundingClientRect();
   home.classList.add("visible");
   setTheme(theme.checked);
+  showAnnouncement();
   lastChoice?.focus({ preventScroll: true });
 }
 

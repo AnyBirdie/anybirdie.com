@@ -4,7 +4,11 @@
 
 The entrance fits one screen. On larger displays, booking is on the left and discovery is on the right. On phones, booking appears above discovery. Contact Support stays along the bottom. The appearance switch saves the selected theme in local storage when available.
 
-Tap the welcome screen or press Enter to skip the intro. The booking card opens Katong and Kitchener in place. Choose a location, select a date and submit to see session times in Singapore time. Scroll across dates or use the day controls. Each time has its own bay and game choice. Tap a selected time to edit or remove it. Use Back or Escape to return.
+Tap the welcome screen or press Enter to skip the intro. The installation banner closes after ten seconds. The live site offers the browser's install prompt when available, with instructions for other browsers.
+
+After the first automatic putt, tilt a supported phone to move the ball. Tap Enable tilt if prompted. The ball resets after dropping into the cup or rolling off the edge. Desktop browsers continue the automatic putt.
+
+The booking card opens Katong and Kitchener in place. Choose a location, select a date and submit to see session times in Singapore time. Scroll across dates or use the day controls. Selected times show the bay and mode. When adding another time, reuse the setup from the closest earlier selection if available, or choose a different one. Tap a selected time to edit or remove it. Use Back or Escape to return.
 
 GitHub Pages and the standalone file show **sample times**. Nothing is booked or held. The discovery and support destinations are still blank previews.
 

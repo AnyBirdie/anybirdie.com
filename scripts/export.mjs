@@ -4,11 +4,12 @@ import { extname } from "node:path";
 
 const root = new URL("../", import.meta.url);
 const source = path => readFileSync(new URL(path, root), "utf8").replaceAll("\r\n", "\n");
-const types = { ".svg": "image/svg+xml", ".jpg": "image/jpeg", ".webp": "image/webp", ".woff2": "font/woff2" };
+const types = { ".svg": "image/svg+xml", ".jpg": "image/jpeg", ".webp": "image/webp", ".png": "image/png", ".woff2": "font/woff2" };
 const licenses = ["quicksand", "dmsans"].map(font => source(`assets/fonts/${font}-LICENSE.txt`));
 
 const scripts = [];
 const html = source("index.html")
+  .replace(/\s*<link rel="manifest"[^>]*>/, "")
   .replace(/<link rel="stylesheet" href="([\w-]+\.css)[^"]*">/g, (_, file) =>
     `<style>\n${source(file)}</style>`)
   .replace(/\s*<script src="([\w-]+\.js)[^"]*" defer><\/script>/g, (_, file) => {

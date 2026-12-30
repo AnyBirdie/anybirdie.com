@@ -32,6 +32,7 @@ const pretty = (day, options = { weekday: "short", day: "numeric", month: "short
   new Date(day).toLocaleDateString("en-GB", { ...options, timeZone: "UTC" });
 const dayTitle = day => day === today() ? "Today, " + pretty(day, { day:"numeric", month:"short" }) : pretty(day);
 const displayRange = slot => slot.start + " – " + slot.end;
+const displaySetup = ({ bay, mode }) => `Bay ${bay} · ${games[mode]}`;
 const keyFor = (day, start) => day + "/" + start;
 const motion = ms => reduced.matches ? 60 : ms;
 const fadeView = (node, from, to, ms) => node.animate([
@@ -60,7 +61,7 @@ function enterVenues(push = true) {
   setPanel(venues);
   if (opening) {
     // Let the original card show through as the two halves separate.
-    const oldCard = get(".booking");
+    const oldCard = get(".putting-card");
     oldCard.hidden = false;
     oldCard.inert = true;
     oldCard.style.position = "absolute";
@@ -282,6 +283,24 @@ function daySection(day) {
   return section;
 }
 
+function renderSlot(row) {
+  const key = row.dataset.key;
+  const selection = selections.get(key);
+  const time = displayRange(inventory.get(key));
+  const description = document.createElement("span");
+  description.textContent = time;
+  let label = dayTitle(key.slice(0, 10)) + ", " + time;
+  if (selection) {
+    const detail = document.createElement("small");
+    detail.textContent = displaySetup(selection);
+    description.append(detail);
+    label += ", " + detail.textContent + ", edit session";
+  }
+  row.replaceChildren(description);
+  row.setAttribute("aria-label", label);
+  row.setAttribute("aria-pressed", Boolean(selection));
+}
+
 function drawDay(section, slots) {
   const day = section.dataset.date;
   section.replaceChildren();
@@ -299,10 +318,8 @@ function drawDay(section, slots) {
     inventory.set(key, slot);
     const row = document.createElement("button");
     row.className = "row";
-    row.textContent = displayRange(slot);
-    row.setAttribute("aria-label", dayTitle(day) + ", " + displayRange(slot));
-    row.setAttribute("aria-pressed", selections.has(key));
     row.dataset.key = key;
+    renderSlot(row);
     row.onclick = () => chooseSlot(key);
     section.append(row);
   }
@@ -383,11 +400,12 @@ function selectionList() {
   const area = document.createElement("div");
   area.innerHTML = `<div class="summary-head"><h3>Your sessions</h3><span>${selections.size}</span></div>`;
   for (const key of [...selections.keys()].sort()) {
-    const { bay, mode, slot } = selections.get(key);
+    const selection = selections.get(key);
+    const { slot } = selection;
     const day = key.slice(0,10);
     const item = document.createElement("div");
     item.className = "pick";
-    item.innerHTML = `<button>${dayTitle(day)} · ${displayRange(slot)}<small>Bay ${bay} · ${games[mode]}</small></button>
+    item.innerHTML = `<button>${dayTitle(day)} · ${displayRange(slot)}<small>${displaySetup(selection)}</small></button>
       <button class="round" aria-label="Remove ${dayTitle(day)} ${slot.start}">×</button>`;
     item.firstElementChild.onclick = () => chooseSlot(key);
     item.lastElementChild.onclick = () => {
@@ -414,7 +432,8 @@ function renderSelections() {
 function updateSelection(key, selection) {
   if (selection) selections.set(key, selection);
   else selections.delete(key);
-  timeline.querySelector(`[data-key="${key}"]`)?.setAttribute("aria-pressed", Boolean(selection));
+  const row = timeline.querySelector(`[data-key="${key}"]`);
+  if (row) renderSlot(row);
   renderSelections();
 }
 
@@ -426,16 +445,31 @@ function review() {
   else if (!picker.open) picker.showModal();
 }
 
+function previousSetup(key) {
+  // Date/time keys sort in timeline order, even when days load out of order.
+  const keys = [...selections.keys()];
+  const above = keys.filter(other => other < key).sort().at(-1);
+  return selections.get(above ?? keys.at(-1));
+}
+
 function chooseSlot(key) {
   const slot = inventory.get(key);
   if (!slot) return;
   const current = selections.get(key);
+  const previous = !current && previousSetup(key);
   const content = get("#picker-content");
-  content.innerHTML = `<h2 id="picker-heading">Choose a bay</h2>
+  content.innerHTML = `<h2 id="picker-heading">${current ? "Edit session" : previous ? "Add session" : "Choose a bay"}</h2>
     <p>${labels[venue]} · ${dayTitle(key.slice(0,10))} · ${displayRange(slot)}</p>
     <div class="choice-list bays"></div><div class="modes"></div>`;
   const bayList = content.querySelector(".bays");
   const modes = content.querySelector(".modes");
+
+  function confirmSlot(bay, mode) {
+    const selection = { slot, bay, mode };
+    updateSelection(key, selection);
+    picker.close();
+    statusText.textContent = "Selected " + displayRange(slot) + ", " + displaySetup(selection);
+  }
 
   function selectBay(bay) {
     for (const item of bayList.children) item.setAttribute("aria-pressed", item.dataset.bay === String(bay));
@@ -445,11 +479,7 @@ function chooseSlot(key) {
       const button = document.createElement("button");
       button.textContent = label;
       button.setAttribute("aria-pressed", current?.mode === mode && current.bay === bay);
-      button.onclick = () => {
-        updateSelection(key, { slot, bay, mode });
-        picker.close();
-        statusText.textContent = "Selected " + displayRange(slot) + ", Bay " + bay + ", " + label;
-      };
+      button.onclick = () => confirmSlot(bay, mode);
       modes.lastElementChild.append(button);
     }
     fadeView(modes, 0, 1, 220);
@@ -463,8 +493,28 @@ function chooseSlot(key) {
     button.onclick = () => selectBay(bay);
     bayList.append(button);
   }
+  const preferred = current || previous;
+  const available = slot.bays[preferred?.bay];
+  if (Array.isArray(available) && available.some(mode => Object.hasOwn(games, mode))) {
+    selectBay(preferred.bay);
+  }
+  let repeat;
+  if (previous) {
+    const hint = document.createElement("p");
+    hint.className = "subhead";
+    if (Array.isArray(available) && available.includes(previous.mode)) {
+      repeat = document.createElement("button");
+      repeat.className = "solid repeat-setup";
+      repeat.textContent = "Use " + displaySetup(previous);
+      repeat.onclick = () => confirmSlot(previous.bay, previous.mode);
+      bayList.before(repeat);
+      hint.textContent = "Or choose a bay and mode";
+    } else {
+      hint.textContent = displaySetup(previous) + " is unavailable at this time.";
+    }
+    bayList.before(hint);
+  }
   if (current) {
-    selectBay(current.bay);
     const remove = document.createElement("button");
     remove.className = "remove";
     remove.textContent = "Remove session";
@@ -472,7 +522,7 @@ function chooseSlot(key) {
     content.append(remove);
   }
   if (!picker.open) picker.showModal();
-  bayList.firstElementChild?.focus();
+  (repeat || bayList.querySelector('[aria-pressed="true"]') || bayList.firstElementChild)?.focus();
 }
 
 timeline.addEventListener("scroll", trackDay, { passive: true });
@@ -505,7 +555,7 @@ async function restore(state) {
     return submitDay(false);
   }
   page = "entry";
-  setPanel(get(".booking"));
+  setPanel(get(".putting-card"));
   if (previous !== "entry") {
     fadeView(get(".booking"), 0, 1, 210);
     get(".booking").focus({ preventScroll: true });
@@ -517,7 +567,7 @@ window.addEventListener("popstate", event => {
   restore(event.state);
 });
 window.addEventListener("keydown", event => {
-  if (event.key !== "Escape" || event.defaultPrevented || picker.open || home.inert) return;
+  if (event.key !== "Escape" || event.defaultPrevented || document.querySelector("dialog[open]") || home.inert) return;
   if (page === "loading") openCalendar(venue, date);
   else if (page !== "entry") history.back();
 });

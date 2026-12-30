@@ -7,7 +7,8 @@
 .home.light { --accent: #7a653d; --surface: #eceeeb; }
 .booking-space, .venues { position: relative; min-height: 0; min-width: 0; }
 .booking-space > * { width: 100%; height: 100%; }
-.booking-space > .booking { text-align: left; }
+.putting-card { position: relative; }
+.putting-card .booking { width: 100%; height: 100%; text-align: left; }
 .home button:disabled { cursor: default; opacity: .32; }
 .venues {
   --half: calc(50% - var(--split) / 2);
@@ -205,6 +206,14 @@
   .venues.merging .chosen { width: 100%; }
   .venue .action { font-size: 16px; --inset: 15px; }
 }
+@container (max-height: 200px) and (aspect-ratio < 2/1) {
+  .venue .action { bottom: 9px; }
+  .close-venues { top: 6px; right: 16px; }
+}
+@container (max-height: 165px) and (aspect-ratio < 2/1) {
+  .venue .indicator { width: 24px; height: 24px; }
+  .venue .action { bottom: 6px; }
+}
 @container (max-height: 370px) {
   .calendar-title { gap: 8px; }
   .calendar .round { width: 25px; }
@@ -283,8 +292,18 @@
 }
 .row:focus-visible { outline-offset: -3px; }
 .row:last-child { border: 0; }
+.row > span {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 3px 12px;
+}
+.row small { color: var(--muted); font-size: 13px; letter-spacing: 0; }
 .row::after {
   content: "+";
+  flex: none;
   width: 26px;
   aspect-ratio: 1;
   display: grid;
@@ -318,7 +337,7 @@
 @keyframes popup { from { transform: translateY(12px); opacity: 0; } }
 #picker h2 { font-size: 23px; margin-right: 42px; }
 .close-picker { right: 16px; top: 16px; }
-.choice-list { margin-top: 22px; }
+.choice-list { margin-top: 22px; align-items: stretch; }
 .choice-list button {
   flex: 1;
   padding: 18px 4px;
@@ -328,7 +347,9 @@
   transition: background .2s;
 }
 #picker p { font-size: 14px; color: var(--muted); margin: 9px 0 0; line-height: 1.45; }
+#picker h2 + p { text-wrap: balance; }
 #picker .subhead { margin: 26px 0 -10px; }
+.repeat-setup { width: 100%; margin-top: 22px; }
 .remove { margin-top: 24px; color: var(--muted); text-decoration: underline; font-size: 14px; }
 @media (hover:hover) {
   .round:not(:disabled):hover, .choice-list button:not([aria-pressed=true]):hover, .row:hover,
@@ -344,7 +365,16 @@
   #review { display: block; font-size: 14px; }
   #basket { display: none; }
   #timeline h3 { font-size: 14px; }
-  .row { font-size: 15px; min-height: 55px; padding-block: 13px; }
+  .row { font-size: 15px; min-height: 58px; padding-block: 10px; }
+}
+@media (max-width: 360px) {
+  .schedule-head { gap: 6px; }
+  .schedule-head h2 { font-size: 18px; }
+  #timeline h3, .row { padding-inline: 12px; gap: 6px; }
+  #picker { padding: 20px 16px; }
+  .choice-list { gap: 8px; }
+  .choice-list button { font-size: 14px; }
+  #picker h2 { font-size: 20px; }
 }
 @media(max-height:500px) {
   #schedule { gap: 6px; padding-bottom: 6px; }
