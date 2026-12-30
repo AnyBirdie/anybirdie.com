@@ -1,25 +1,17 @@
-# AnyBirdie landing page
+# AnyBirdie
 
-A static, responsive landing page ready for GitHub Pages. The page includes an animated welcome, a golf hero, a seven-service circular carousel, a guided chat interface, an editorial photo gallery, and a contact footer.
+[Open the GitHub Pages preview](https://anybirdie.github.io/anybirdie.com/)
 
-## Preview
+The entrance fits one screen. On larger displays, booking is on the left and discovery is on the right. On phones, booking appears above discovery. Contact Support stays along the bottom. The appearance switch saves the selected theme in local storage when available.
 
-Open `index.html` in a browser, or serve the folder locally with `python -m http.server 8000` and visit `http://localhost:8000`.
+The three buttons demonstrate the progress messages and fade into blank black views at `#booking`, `#discover`, and `#support`. This prototype does not place reservations or connect to a support assistant. Use Back or Escape to return. Tap the welcome screen or press Enter to skip the intro.
 
-## Publish with GitHub Pages
+## Preview and export
 
-In the repository settings, open **Pages**, select **Deploy from a branch**, and choose the root of the default branch. The `.nojekyll` file keeps the static assets available as-is.
+Open `index.html` directly in a browser. GitHub Pages serves the same files from the root of `main`. The [previous design](https://github.com/AnyBirdie/anybirdie.com/tree/backup/pre-entrance-redesign) is preserved on a separate branch.
 
-## Before launch
+Run `node scripts/export.mjs` to generate `AnyBirdie.html` in the project root. This standalone copy embeds the images, styles, JavaScript, fonts, and font licenses for offline use. It does not require any installed packages.
 
-- Service card links are intentionally placeholders (`href="#"`), as requested.
-- The chat answers common questions locally. It collects booking details and opens a prefilled email to `team@anybirdie.com`; it does not check availability or confirm a reservation. Connecting a live AI assistant or direct booking system would require a server or hosted API.
-- The site uses the current AnyBirdie site's Roc Grotesk font loader when available, with DM Sans as a fallback.
-- The hero uses the photo supplied by AnyBirdie. Service cards use original SVG illustrations and no existing photos.
-- The gallery uses photos from [AnyBirdie’s public site](https://www.anybirdie.com/). Exterior photos link to the Kitchener and Katong outlets; interior captions describe suite features available at both locations without assigning the photo to a specific outlet.
-- The illustrated cards respond subtly to pointer movement. On supported phones, visitors can select **Enable Motion** to let the illustration and hero golf ball respond to device orientation. Reduced-motion settings disable the effect.
+## Assets
 
-## Service technology references
-
-- [GSPro](https://gsprogolf.com/) documents its course library, realistic ball physics, and local multiplayer formats.
-- [Uneekor VIEW](https://uneekor.ae/software/view/) documents its virtual driving range, shot and ball-flight data, and Club Optix impact replay.
+The [entrance photos and generation prompts](assets/entrance/README.md) are in `assets/entrance`. The locally served [Quicksand](assets/fonts/quicksand-LICENSE.txt) and [DM Sans](assets/fonts/dmsans-LICENSE.txt) fonts use the SIL Open Font License.

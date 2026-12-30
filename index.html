@@ -2,173 +2,78 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#080908">
-  <meta name="description" content="AnyBirdie: golf anytime, anywhere, 24 hours. Explore indoor golf, private suites, practice, coaching, and more in Singapore.">
-  <title>AnyBirdie — Golf anytime, anywhere, 24 hours</title>
-  <link rel="preconnect" href="https://use.typekit.net" crossorigin>
-  <script src="https://use.typekit.net/ik/WU6X1z2xu8y5unHTAtLEzF83nEgqtMuDFBiCFJCRghqfe8wJXnX1IyvhF2jtFRZLFR9tjDMXFe4KwAwDjA9hjD4yZ29UFQbue6MKfa4zjku1ScNXZWFnH6GJ8vIfIMMjgfMfH6GJKSIfIMMjgkMfqMYlq0dBg6.js" async></script>
-  <link rel="stylesheet" href="styles.css">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#000000">
+  <meta name="description" content="Welcome to AnyBirdie. Make a booking, discover AnyBirdie or contact support.">
+  <title>AnyBirdie</title>
+  <link rel="icon" href="assets/entrance/bird.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css?v=entrance">
+  <script src="script.js?v=entrance" defer></script>
 </head>
 <body>
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="bird" viewBox="0 0 48 36">
+      <path fill="currentColor" d="M1 3c10 1 22 4 29 13 5-4 10-4 13-1l4 1.6-6.5 1.6c-5.2 1.3-7.4 9.4-19.6 10.2L5 32l10-7-6.4-1.2 9.4-2.3C12 18.4 6.5 12 1 3Z"/>
+      <path fill="currentColor" d="M18 2c7.9 1.4 14.3 5.9 16.2 9.4-1.6.3-3 1-4.2 1.9C26.5 8.7 22.4 5.1 18 2Z"/>
+    </symbol>
+    <symbol id="arrow" viewBox="0 0 24 24">
+      <path d="M4 12h16m-7-7 7 7-7 7"/>
+    </symbol>
+  </svg>
+
   <div class="intro" id="intro" aria-hidden="true">
-    <div class="intro__inner">
-      <span class="intro__eyebrow">A NEW WAY TO PLAY</span>
-      <span class="intro__title">Welcome to <strong>AnyBirdie.</strong><span class="intro__cursor">|</span></span>
-      <span class="intro__line"></span>
+    <div class="intro-content">
+      <div class="brand"><svg><use href="#bird"/></svg>AnyBirdie</div>
+      <p>Welcome to AnyBirdie</p>
     </div>
-    <span class="intro__ball"></span>
   </div>
 
-  <header class="site-header">
-    <a class="wordmark" href="#top" aria-label="AnyBirdie home">Any<span>Birdie</span><i class="wordmark__dot"></i></a>
-    <nav class="desktop-nav" aria-label="Main navigation">
-      <a href="#services">Explore</a>
-      <a href="#concierge">Ask AnyBirdie</a>
-      <a href="#gallery">Gallery</a>
-      <a href="#contact">Contact</a>
-    </nav>
-    <a class="header-cta" href="#concierge">LET'S PLAY <span aria-hidden="true">↗</span></a>
-  </header>
+  <div class="home" id="home" inert>
+    <header>
+      <h1 class="brand"><svg aria-hidden="true"><use href="#bird"/></svg>AnyBirdie</h1>
+      <label class="appearance">
+        <input type="checkbox" role="switch" aria-label="Dark mode" checked>
+        <span class="track" aria-hidden="true">
+          <svg viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/>
+          </svg>
+          <svg viewBox="0 0 24 24">
+            <path d="M20.8 14.2A9 9 0 0 1 9.8 3.2a9 9 0 1 0 11 11Z"/>
+          </svg>
+        </span>
+      </label>
+    </header>
 
-  <main id="top">
-    <section class="hero" aria-labelledby="hero-title">
-      <div class="hero__image" role="img" aria-label="Golfer at the top of a swing against a black backdrop"></div>
-      <div class="hero__grain"></div>
-      <div class="hero__motion-object" aria-hidden="true"><span class="hero__motion-ring"></span><span class="hero__motion-ball"></span></div>
-      <div class="hero__content">
-        <p class="eyebrow hero__eyebrow"><span class="green-dot"></span> YOUR GAME. YOUR TIME.</p>
-        <h1 id="hero-title">Golf <em>anytime,</em><br>anywhere,<br><span>24 hours.</span></h1>
-        <p class="hero__copy">The game never has to wait. Play, practice and connect at AnyBirdie, on your own schedule.</p>
-        <a class="pill-button pill-button--light" href="#services">NEXT: EXPLORE <span aria-hidden="true">↗</span></a>
-      </div>
-      <div class="hero__bottom">
-        <span>FULLY UNMANNED <span class="hero__bottom-separator">/</span> ALL WEATHER</span>
-        <button class="motion-button" id="enable-motion" type="button" hidden>ENABLE MOTION ✳</button>
-        <a href="#services" class="scroll-cue">SCROLL TO EXPLORE <span aria-hidden="true">↓</span></a>
-        <span>SINGAPORE <span class="hero__bottom-separator">/</span> DAY & NIGHT</span>
-      </div>
-    </section>
+    <main aria-label="Choose an option">
+      <button class="panel booking" data-route="booking" type="button">
+        <img src="assets/entrance/booking.webp" width="1122" height="1402" alt="" draggable="false">
+        <span class="action">
+          <span class="label">Make a Booking</span>
+          <span class="indicator" aria-hidden="true"><svg><use href="#arrow"/></svg></span>
+        </span>
+      </button>
+      <button class="panel discover" data-route="discover" type="button">
+        <img src="assets/entrance/discover.webp" width="1122" height="1402" alt="" draggable="false">
+        <span class="action">
+          <span class="label">Discover AnyBirdie</span>
+          <span class="indicator" aria-hidden="true"><svg><use href="#arrow"/></svg></span>
+        </span>
+      </button>
+    </main>
 
-    <section class="services" id="services" aria-labelledby="services-title">
-      <div class="section-shell">
-        <div class="section-topline"><span>01 / THE EXPERIENCE</span><span>MADE FOR EVERY KIND OF GOLFER</span></div>
-        <div class="services__heading">
-          <div>
-            <p class="eyebrow eyebrow--dark"><span class="green-dot"></span> FIND YOUR WAY TO PLAY</p>
-            <h2 id="services-title">A better way<br>to <em>play the game.</em></h2>
-          </div>
-          <div class="services__aside">
-            <p>From the first swing to the next breakthrough, there’s a space for every kind of round.</p>
-            <div class="carousel-controls" aria-label="Service carousel controls">
-              <button type="button" id="prev-service" aria-label="Previous service">←</button>
-              <button type="button" id="next-service" aria-label="Next service">→</button>
-            </div>
-          </div>
-        </div>
-      </div>
-      <div class="carousel-viewport" id="carousel-viewport" aria-label="AnyBirdie services">
-        <div class="carousel-track" id="carousel-track">
-          <article class="service-card" data-service="Cross Game">
-            <div class="service-card__image"><span class="service-card__halo" aria-hidden="true"></span><img class="service-card__art" src="assets/icons/course.svg" alt="" loading="lazy"><span class="service-card__number">01 / 07</span></div>
-            <div class="service-card__body"><p class="service-card__category">PLAY THE WORLD</p><h3>Cross Game</h3><p>Play 18 holes with GSPro’s global course library, realistic ball physics and local multiplayer formats including stroke play and scramble.</p><a href="#" class="service-card__link" data-placeholder-link aria-label="Explore Cross Game, link coming soon">EXPLORE SERVICE <span aria-hidden="true">↗</span></a></div>
-          </article>
-          <article class="service-card" data-service="Practice Range">
-            <div class="service-card__image"><span class="service-card__halo" aria-hidden="true"></span><img class="service-card__art" src="assets/icons/practice.svg" alt="" loading="lazy"><span class="service-card__number">02 / 07</span></div>
-            <div class="service-card__body"><p class="service-card__category">FIND YOUR EDGE</p><h3>Practice Range</h3><p>Train with Uneekor VIEW’s virtual range, shot data, ball-flight feedback and Club Optix impact replay to understand every strike.</p><a href="#" class="service-card__link" data-placeholder-link aria-label="Explore Practice Range, link coming soon">EXPLORE SERVICE <span aria-hidden="true">↗</span></a></div>
-          </article>
-          <article class="service-card" data-service="Private Suite">
-            <div class="service-card__image"><span class="service-card__halo" aria-hidden="true"></span><img class="service-card__art" src="assets/icons/suite.svg" alt="" loading="lazy"><span class="service-card__number">03 / 07</span></div>
-            <div class="service-card__body"><p class="service-card__category">MAKE IT YOURS</p><h3>Private Suite</h3><p>Book the entire venue. Switch the screen from golf to karaoke, football, Formula 1 or Netflix for time with family and friends.</p><a href="#" class="service-card__link" data-placeholder-link aria-label="Explore Private Suite, link coming soon">EXPLORE SERVICE <span aria-hidden="true">↗</span></a></div>
-          </article>
-          <article class="service-card" data-service="Coaching">
-            <div class="service-card__image"><span class="service-card__halo" aria-hidden="true"></span><img class="service-card__art" src="assets/icons/coaching.svg" alt="" loading="lazy"><span class="service-card__number">04 / 07</span></div>
-            <div class="service-card__body"><p class="service-card__category">GET BETTER</p><h3>Coaching</h3><p>Work on your swing with guidance from local PGA coach Syafiq Bin Rahiman, whether you’re starting out or sharpening your game.</p><a href="#" class="service-card__link" data-placeholder-link aria-label="Explore Coaching, link coming soon">EXPLORE SERVICE <span aria-hidden="true">↗</span></a></div>
-          </article>
-          <article class="service-card" data-service="Packages">
-            <div class="service-card__image"><span class="service-card__halo" aria-hidden="true"></span><img class="service-card__art" src="assets/icons/packages.svg" alt="" loading="lazy"><span class="service-card__number">05 / 07</span></div>
-            <div class="service-card__body"><p class="service-card__category">MORE TO PLAY</p><h3>Packages</h3><p>Make more room for golf with AnyBirdie packages designed for players who want to keep coming back.</p><a href="#" class="service-card__link" data-placeholder-link aria-label="Explore Packages, link coming soon">EXPLORE SERVICE <span aria-hidden="true">↗</span></a></div>
-          </article>
-          <article class="service-card" data-service="Gift Cards">
-            <div class="service-card__image"><span class="service-card__halo" aria-hidden="true"></span><img class="service-card__art" src="assets/icons/gift.svg" alt="" loading="lazy"><span class="service-card__number">06 / 07</span></div>
-            <div class="service-card__body"><p class="service-card__category">GIVE THE GAME</p><h3>Gift Cards</h3><p>Give someone a round they can look forward to. AnyBirdie gift cards make golf a memorable present.</p><a href="#" class="service-card__link" data-placeholder-link aria-label="Explore Gift Cards, link coming soon">EXPLORE SERVICE <span aria-hidden="true">↗</span></a></div>
-          </article>
-          <article class="service-card" data-service="Celebration">
-            <div class="service-card__image"><span class="service-card__halo" aria-hidden="true"></span><img class="service-card__art" src="assets/icons/celebration.svg" alt="" loading="lazy"><span class="service-card__number">07 / 07</span></div>
-            <div class="service-card__body"><p class="service-card__category">MAKE A DAY OF IT</p><h3>Celebration</h3><p>Bring your people together for a birthday, milestone or just because, with golf and entertainment in your own space.</p><a href="#" class="service-card__link" data-placeholder-link aria-label="Explore Celebration, link coming soon">EXPLORE SERVICE <span aria-hidden="true">↗</span></a></div>
-          </article>
-        </div>
-      </div>
-      <div class="section-shell carousel-bottom"><span>DRAG OR USE THE ARROWS TO EXPLORE</span><div class="carousel-progress"><span id="carousel-current">01</span><span class="carousel-progress__line"></span><span>07</span></div></div>
-    </section>
-
-    <section class="concierge" id="concierge" aria-labelledby="concierge-title">
-      <div class="section-shell">
-        <div class="section-topline section-topline--light"><span>02 / YOUR NEXT ROUND</span><span>WE'RE HERE WHENEVER YOU ARE</span></div>
-        <div class="concierge__grid">
-          <div class="concierge__intro">
-            <p class="eyebrow"><span class="green-dot"></span> THE ANYBIRDIE CONCIERGE</p>
-            <h2 id="concierge-title">Questions?<br><em>Let's talk golf.</em></h2>
-            <p>Ask about our spaces, find the right experience, or start a booking request. Just tell us what you have in mind.</p>
-            <div class="concierge__note"><span class="concierge__note-star">✳</span><span>ANY TIME IS TEE TIME<br><small>YOUR NEXT ROUND STARTS HERE.</small></span></div>
-          </div>
-          <div class="chat" aria-label="AnyBirdie chat assistant">
-            <div class="chat__header"><div class="chat__avatar">A<span>✳</span></div><div><strong>AnyBirdie Assistant</strong><span><i></i> HERE TO HELP</span></div><span class="chat__header-icon" aria-hidden="true">✳</span></div>
-            <div class="chat__messages" id="chat-messages" role="log" aria-live="polite" aria-relevant="additions">
-              <div class="message message--assistant"><span class="message__label">ANYBIRDIE</span><p>Hey there 👋 Ready to play? Ask me anything about AnyBirdie, or I can help you start a booking request.</p></div>
-            </div>
-            <div class="chat__suggestions" id="chat-suggestions"><button type="button" data-prompt="What can I book?">What can I book?</button><button type="button" data-prompt="Where are you located?">Where are you located?</button><button type="button" data-prompt="I'd like to book a session">Book a session ↗</button></div>
-            <form class="chat__form" id="chat-form"><label class="sr-only" for="chat-input">Your message</label><input id="chat-input" name="message" type="text" placeholder="Ask me anything..." autocomplete="off" maxlength="500" required><button type="submit" aria-label="Send message">↗</button></form>
-            <p class="chat__disclaimer">Booking requests are sent by email and are confirmed by the AnyBirdie team.</p>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section class="gallery" id="gallery" aria-labelledby="gallery-title">
-      <div class="section-shell">
-        <div class="section-topline"><span>03 / THE SPACES</span><span>A CLOSER LOOK AT ANYBIRDIE</span></div>
-        <div class="gallery__heading">
-          <div>
-            <p class="eyebrow eyebrow--dark"><span class="green-dot"></span> THE ANYBIRDIE PHOTO JOURNAL</p>
-            <h2 id="gallery-title">Inside the<br><em>experience.</em></h2>
-          </div>
-          <p>Two outlets, endless ways to play. Take a look at the streets, screens and spaces that make AnyBirdie yours.</p>
-        </div>
-        <div class="gallery__grid">
-          <div class="gallery__column">
-            <figure class="gallery-card">
-              <div class="gallery-card__media gallery-card__media--wide"><img src="assets/gallery/kitchener-exterior.jpg" alt="Ornate shophouse row around the Kitchener Road clubhouse" width="1500" height="939" loading="lazy"><span class="gallery-card__stamp">01 / 04</span></div>
-              <figcaption><p class="gallery-card__kicker">KITCHENER · THE OUTLET</p><h3>The Kitchener streetscape</h3><p>The clubhouse sits along this ornate shophouse row. Find AnyBirdie at 147A Kitchener Road, above the street-level storefronts.</p></figcaption>
-            </figure>
-            <figure class="gallery-card">
-              <div class="gallery-card__media gallery-card__media--portrait"><img src="assets/gallery/private-suite.jpg" alt="Private golf suite with sofas, golf clubs and a simulator screen" width="1500" height="2000" loading="lazy"><span class="gallery-card__stamp">03 / 04</span></div>
-              <figcaption><p class="gallery-card__kicker">KITCHENER + KATONG · PRIVATE SUITE</p><h3>Room to play together</h3><p>A lounge-style suite with sofas, clubs and a big simulator screen. Private Suite sessions are offered at both outlets.</p></figcaption>
-            </figure>
-          </div>
-          <div class="gallery__column gallery__column--offset">
-            <figure class="gallery-card">
-              <div class="gallery-card__media gallery-card__media--wide"><img src="assets/gallery/katong-exterior.jpg" alt="Low-rise shopfronts along East Coast Road near the Katong outlet" width="640" height="360" loading="lazy"><span class="gallery-card__stamp">02 / 04</span></div>
-              <figcaption><p class="gallery-card__kicker">KATONG · THE OUTLET</p><h3>On East Coast Road</h3><p>A view of the East Coast Road shophouse frontage. The Katong clubhouse is at 205A East Coast Road.</p></figcaption>
-            </figure>
-            <figure class="gallery-card">
-              <div class="gallery-card__media gallery-card__media--portrait"><img src="assets/gallery/simulator-lounge.jpg" alt="Soft sofa seating beside a projected golf course and hitting turf" width="1500" height="2000" loading="lazy"><span class="gallery-card__stamp">04 / 04</span></div>
-              <figcaption><p class="gallery-card__kicker">KITCHENER + KATONG · SIMULATOR LOUNGE</p><h3>Settle in between swings</h3><p>Soft seating sits beside the turf and projected course, showing the relaxed feel of the golf suites offered at both outlets.</p></figcaption>
-            </figure>
-          </div>
-        </div>
-        <p class="gallery__note">Interior photos show the AnyBirdie suite experience; both outlets offer private suites.</p>
-      </div>
-    </section>
-  </main>
-
-  <footer class="footer" id="contact">
-    <div class="section-shell">
-      <div class="footer__top"><p>THE GAME IS ALWAYS ON.</p><a href="#top">BACK TO TOP ↑</a></div>
-      <div class="footer__main"><div><a class="footer__wordmark" href="#top">ANYBIRDIE<span>.</span></a><p>Golf anytime, anywhere, 24 hours.</p></div><div class="footer__links"><div><span>EXPLORE</span><a href="#services">Our experiences</a><a href="#concierge">Ask AnyBirdie</a><a href="#gallery">Photo gallery</a></div><div><span>GET IN TOUCH</span><a href="mailto:team@anybirdie.com">team@anybirdie.com</a><a href="tel:+6587727362">+65 8772 7362</a><a href="tel:+6587727364">+65 8772 7364</a></div></div></div>
-      <div class="footer__bottom"><span>© <span id="year">2026</span> ANYBIRDIE. ALL RIGHTS RESERVED.</span><span>BUILT FOR THE LOVE OF THE GAME.</span><span>UEN: 202349808D</span></div>
-    </div>
-  </footer>
-  <script src="script.js" defer></script>
+    <footer>
+      <button class="support" data-route="support" type="button">
+        <span class="indicator" aria-hidden="true">
+          <svg viewBox="0 0 24 24">
+            <path d="M21 11.6c0 4.7-4 8.4-9 8.4-1.5 0-2.8-.3-4-.8L3.3 21l1.2-4.8A8 8 0 0 1 3 11.6c0-4.7 4-8.5 9-8.5s9 3.8 9 8.5Z"/>
+            <path stroke-width="2.3" d="M8.5 11.7h.01m3.49 0h.01m3.49 0h.01"/>
+          </svg>
+        </span>
+        <span class="label">Contact Support</span>
+      </button>
+    </footer>
+  </div>
+  <div class="sr-only" role="status" id="status"></div>
 </body>
 </html>
