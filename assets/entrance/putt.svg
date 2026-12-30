@@ -1,0 +1,123 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="600" height="420" viewBox="0 0 600 420">
+  <title>Golf ball rolling into the cup</title>
+  <defs>
+    <path id="island" d="M49 249C43 216 85 183 147 172S257 169 309 144C361 118 444 115 505 145S573 218 533 254C499 286 424 288 373 316S221 357 143 331C95 315 53 286 49 249Z"/>
+    <path id="green" d="M99 256C97 227 148 211 214 207S292 173 344 157C409 137 492 155 511 188C535 232 463 250 404 257C331 267 332 304 254 312C183 319 101 297 99 256Z"/>
+    <linearGradient id="side">
+      <stop stop-color="#44534a"/><stop offset=".09" stop-color="#303f33"/><stop offset=".33" stop-color="#1e2d25"/><stop offset=".66" stop-color="#112018"/><stop offset=".86" stop-color="#253027"/><stop offset="1" stop-color="#0a1411"/>
+    </linearGradient>
+    <linearGradient id="fringe" x2=".8" y2="1">
+      <stop stop-color="#89a483"/><stop offset=".5" stop-color="#516f51"/><stop offset="1" stop-color="#354d40"/>
+    </linearGradient>
+    <linearGradient id="grass" x2=".9" y2=".7">
+      <stop stop-color="#c3d2a9"/><stop offset=".5" stop-color="#a3bb8b"/><stop offset="1" stop-color="#688e68"/>
+    </linearGradient>
+    <linearGradient id="sand" x2=".2" y2="1">
+      <stop stop-color="#796e57"/><stop offset=".34" stop-color="#d7c7a5"/><stop offset="1" stop-color="#f5e9cd"/>
+    </linearGradient>
+    <linearGradient id="pole">
+      <stop stop-color="#80827f"/><stop offset=".31" stop-color="#fff"/><stop offset="1" stop-color="#7f8683"/>
+    </linearGradient>
+    <linearGradient id="silk" x1="0" y1=".25" x2=".95" y2=".52">
+      <stop stop-color="#b5a68c"/><stop offset=".32" stop-color="#fff5e0"/><stop offset=".68" stop-color="#c2b59b"/><stop offset="1" stop-color="#fff0d0"/>
+    </linearGradient>
+    <radialGradient id="ceramic" cx=".28" cy=".25" r=".76">
+      <stop stop-color="white"/><stop offset=".4" stop-color="#f9f9f8"/><stop offset=".73" stop-color="#dbdeda"/><stop offset=".95" stop-color="#959b9a"/><stop offset="1" stop-color="#b7bdb7"/>
+    </radialGradient>
+    <radialGradient id="shadow"><stop stop-opacity=".59"/><stop offset="1" stop-opacity="0"/></radialGradient>
+    <pattern id="cut" patternUnits="userSpaceOnUse" width="62" height="60" patternTransform="skewX(-43)">
+      <path fill="#e4ffd9" opacity=".10" d="M0 0h31v60H0z"/>
+    </pattern>
+    <pattern id="dimples" patternUnits="userSpaceOnUse" width="5" height="8.6">
+      <g fill="#333" opacity=".35"><circle cx="1" cy="1" r="1"/><circle cx="3.5" cy="5.3" r="1"/></g>
+      <g opacity=".8" fill="white"><circle cx="1.3" cy="1.5" r=".9"/><circle cx="3.8" cy="5.8" r=".9"/></g>
+    </pattern>
+    <clipPath id="surface"><use xlink:href="#island"/></clipPath>
+    <clipPath id="cup"><path d="M0 0H600V420H408V218Q384 241 358 218V420H0Z"/></clipPath>
+    <clipPath id="shell"><circle r="16"/></clipPath>
+    <filter id="grain" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency=".64" numOctaves="3" stitchTiles="stitch"/>
+      <feColorMatrix type="saturate" values="0"/>
+    </filter>
+    <filter id="blur"><feGaussianBlur stdDeviation="2.3"/></filter>
+    <style>
+      .ball {transform:translate(192px,250px)}
+      .shadow {transform:translate(192px,265px)}
+      .flag {transform-origin:390px 73px}
+      @media (prefers-reduced-motion:no-preference) {
+        .ball {animation:roll 5.8s linear infinite}
+        .texture {animation:turn 5.8s linear infinite}
+        .shadow {animation:track 5.8s linear infinite}
+        .flag {animation:wind 2.9s ease-in-out infinite alternate}
+      }
+      @keyframes wind {from{transform:skewY(-2deg) scaleX(.96)}to{transform:skewY(3deg)}}
+      @keyframes roll {
+        0%,28%{transform:translate(192px,250px)}
+        40%{transform:translate(246px,233px)}
+        52%{transform:translate(291px,220px)}
+        65%{transform:translate(330px,211px)}
+        75%{transform:translate(353px,207px)}
+        81%{transform:translate(366px,205px)}
+        83%{transform:translate(370px,207px)}
+        85%{transform:translate(374px,217px);opacity:1}
+        87%,94%{transform:translate(376px,249px);opacity:0}
+        95%{transform:translate(192px,250px);opacity:0}
+        100%{transform:translate(192px,250px);opacity:1}
+      }
+      @keyframes turn {
+        0%,28%{transform:rotate(0deg)}
+        40%{transform:rotate(200deg)}
+        52%{transform:rotate(370deg)}
+        65%{transform:rotate(514deg)}
+        75%{transform:rotate(598deg)}
+        84%,100%{transform:rotate(680deg)}
+      }
+      @keyframes track {
+        0%,28%{transform:translate(192px,265px)}
+        40%{transform:translate(246px,248px)}
+        52%{transform:translate(291px,235px)}
+        65%{transform:translate(330px,226px)}
+        75%{transform:translate(353px,222px);opacity:1}
+        82%,94%{transform:translate(369px,219px);opacity:0}
+        95%{transform:translate(192px,265px);opacity:0}
+        100%{transform:translate(192px,265px);opacity:1}
+      }
+    </style>
+  </defs>
+  <ellipse fill="url(#shadow)" opacity=".65" cx="299" cy="354" rx="288" ry="60"/>
+  <use xlink:href="#island" y="24" fill="#111c18" stroke="#0f1815" stroke-width="2"/>
+  <path fill="url(#side)" d="M49 246v26c4 38 47 67 94 83 78 26 179 13 230-15s126-30 160-62q26-25 24-46v-26L445 174H159Z"/>
+  <use xlink:href="#island" y="3" fill="url(#side)"/>
+  <use xlink:href="#island" fill="url(#fringe)" stroke="#9bae85" stroke-width="1.2"/>
+  <use xlink:href="#green" fill="none" stroke="#80a272" stroke-width="23" opacity=".43"/>
+  <use xlink:href="#green" fill="url(#grass)"/>
+  <use xlink:href="#green" fill="url(#cut)"/>
+  <path fill="#324b39" d="M107 206c-4-12 35-25 66-24 28 1 18 13-3 14-31 2-29 14-48 15q-13 1-15-5Z"/>
+  <path fill="url(#sand)" d="M110 206c1-7 38-21 62-20 21 1 15 8-4 10-26 2-29 14-46 15q-12 0-12-5Z"/>
+  <path fill="#273c2d" d="M391 281c3-12 28-11 53-17 17-4 28-14 44-12 20 3 5 19-18 21-38 4-48 18-68 18-9 0-13-4-11-10Z"/>
+  <path fill="url(#sand)" d="M393 285c4-11 34-10 55-16 22-6 27-15 42-13 15 3-3 15-21 17-36 4-49 18-67 18-5 0-11-2-9-6Z"/>
+  <g clip-path="url(#surface)" opacity=".21" style="mix-blend-mode:soft-light">
+    <rect width="600" height="420" filter="url(#grain)"/>
+  </g>
+  <path d="M392 219l89 20-2 2-90-19z" fill="#182b1e" opacity=".44"/>
+  <ellipse cx="383" cy="219" rx="23" ry="10.4" fill="#ebeee1"/>
+  <ellipse cx="383" cy="218" rx="22.5" ry="9.5" fill="#17251c"/>
+  <path d="M362 221q21-8 42 0-22 13-42 0Z" fill="#0d1310"/>
+  <rect x="389" y="50" width="4" height="176" rx="2" fill="url(#pole)"/>
+  <path d="M391 216v-25m0-23v-25m0-22V96" fill="none" stroke="#222b25" stroke-width="4"/>
+  <g class="flag">
+    <path d="M390 51C423 39 433 76 481 64 454 80 425 76 390 99Z" fill="url(#silk)"/>
+    <path d="M390 51C423 39 433 76 481 64" fill="none" stroke="#fff" stroke-width="1.3"/>
+  </g>
+  <circle cx="391" cy="48" r="3.5" fill="#d1d4ce"/>
+  <g class="shadow">
+    <ellipse cx="11" cy="0" rx="24" ry="7" fill="#101b11" filter="url(#blur)" opacity=".45"/>
+    <ellipse cy="-.4" rx="12" ry="3.5" fill="#151b13" filter="url(#blur)"/>
+  </g>
+  <g clip-path="url(#cup)">
+    <g class="ball">
+      <circle r="16" fill="url(#ceramic)"/>
+      <g clip-path="url(#shell)"><rect class="texture" x="-24" y="-24" width="48" height="48" opacity=".75" fill="url(#dimples)"/></g>
+    </g>
+  </g>
+</svg>

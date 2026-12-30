@@ -4,7 +4,7 @@
 
 The entrance fits one screen. On larger displays, booking is on the left and discovery is on the right. On phones, booking appears above discovery. Contact Support stays along the bottom. The appearance switch saves the selected theme in local storage when available.
 
-The three buttons demonstrate the progress messages and fade into blank black views at `#booking`, `#discover`, and `#support`. This prototype does not place reservations or connect to a support assistant. Use Back or Escape to return. Tap the welcome screen or press Enter to skip the intro.
+Booking and discovery navigate immediately with a fade. Only support shows progress text. All three destinations are blank black previews at `#booking`, `#discover`, and `#support`. This prototype does not place reservations or connect to a support assistant. Use Back or Escape to return. Tap the welcome screen or press Enter to skip the intro.
 
 ## Preview and export
 
@@ -14,4 +14,4 @@ Run `node scripts/export.mjs` to generate `AnyBirdie.html` in the project root. 
 
 ## Assets
 
-The [entrance photos and generation prompts](assets/entrance/README.md) are in `assets/entrance`. The locally served [Quicksand](assets/fonts/quicksand-LICENSE.txt) and [DM Sans](assets/fonts/dmsans-LICENSE.txt) fonts use the SIL Open Font License.
+The [putting green](assets/entrance/putt.svg) and [two-bay simulator](assets/entrance/bays.svg) are SVG illustrations. The site uses the supplied short AnyBirdie wordmarks, converted to outlines with [Quicksand](assets/fonts/quicksand-LICENSE.txt), and locally served [DM Sans](assets/fonts/dmsans-LICENSE.txt) for interface text.

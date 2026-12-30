@@ -9,11 +9,7 @@ const buttons = [...document.querySelectorAll("[data-route]")];
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-const messages = {
-  booking: ["Getting your bay ready…", "Preparing the tees…"],
-  discover: ["Getting the clubs ready…", "Cleaning the driver…"],
-  support: ["Getting things ready…", "Preparing your chat…"]
-};
+const supportSteps = ["Getting things ready…", "Preparing your chat…"];
 
 let active;
 let sequence = 0;
@@ -52,10 +48,13 @@ function showHome() {
 }
 
 function showDestination(button) {
-  sequence++;
+  const id = ++sequence;
   intro.hidden = true;
   home.classList.remove("visible");
-  home.hidden = true;
+  // Navigate now. Let only the visual fade finish before hiding the controls.
+  Promise.allSettled(home.getAnimations().map(a => a.finished)).then(() => {
+    if (id === sequence) home.hidden = true;
+  });
   home.inert = true;
   themeColor.content = "#000000";
   document.title = button.dataset.title + " · AnyBirdie";
@@ -80,17 +79,12 @@ async function welcome() {
   if (id === sequence) showHome();
 }
 
-async function choose(button) {
-  if (active || home.inert) return;
+async function prepareSupport(button) {
   const id = ++sequence;
-  const route = button.dataset.route;
   const label = button.querySelector(".label");
-  lastChoice = active = button;
-  home.inert = true;
   home.classList.add("busy");
   button.classList.add("pending");
-
-  for (const message of messages[route]) {
+  for (const message of supportSteps) {
     const duration = reduced.matches ? 60 : 140;
     await label.animate([{ opacity: 1 }, { opacity: 0 }], { duration }).finished;
     if (id !== sequence) return;
@@ -100,13 +94,11 @@ async function choose(button) {
     if (id !== sequence) return;
   }
 
-  home.classList.remove("visible");
-  themeColor.content = "#000000";
-  await Promise.all(home.getAnimations().map(animation => animation.finished.catch(() => {})));
-  if (id !== sequence) return;
+  navigate(button);
+}
 
-  // Each future destination currently has an intentionally empty black view.
-  history.pushState({ fromEntrance: true }, "", "#" + route);
+function navigate(button) {
+  history.pushState({ fromEntrance: true }, "", "#" + button.dataset.route);
   showDestination(button);
 }
 
@@ -119,7 +111,15 @@ function renderLocation() {
 
 for (const button of buttons) {
   button.dataset.title = button.querySelector(".label").textContent;
-  button.addEventListener("click", () => choose(button));
+  button.addEventListener("click", event => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    if (active || home.inert) return;
+    lastChoice = active = button;
+    home.inert = true;
+    if (button.dataset.route === "support") prepareSupport(button);
+    else navigate(button);
+  });
 }
 
 intro.addEventListener("click", showHome);
@@ -129,8 +129,8 @@ window.addEventListener("keydown", event => {
     if (event.key !== "Tab") event.preventDefault();
     showHome();
   } else if (event.key === "Escape") {
-    if (home.hidden && history.state?.fromEntrance) history.back();
-    else if (home.hidden) {
+    if (location.hash && history.state?.fromEntrance) history.back();
+    else if (home.hidden || location.hash) {
       history.replaceState(null, "", location.pathname + location.search);
       showHome();
     } else if (active) showHome();

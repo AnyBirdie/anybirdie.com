@@ -6,16 +6,12 @@
   <meta name="theme-color" content="#000000">
   <meta name="description" content="Welcome to AnyBirdie. Make a booking, discover AnyBirdie or contact support.">
   <title>AnyBirdie</title>
-  <link rel="icon" href="assets/entrance/bird.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=entrance">
-  <script src="script.js?v=entrance" defer></script>
+  <link rel="icon" href="assets/entrance/monogram.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css?v=studio">
+  <script src="script.js?v=studio" defer></script>
 </head>
 <body>
   <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
-    <symbol id="bird" viewBox="0 0 48 36">
-      <path fill="currentColor" d="M1 3c10 1 22 4 29 13 5-4 10-4 13-1l4 1.6-6.5 1.6c-5.2 1.3-7.4 9.4-19.6 10.2L5 32l10-7-6.4-1.2 9.4-2.3C12 18.4 6.5 12 1 3Z"/>
-      <path fill="currentColor" d="M18 2c7.9 1.4 14.3 5.9 16.2 9.4-1.6.3-3 1-4.2 1.9C26.5 8.7 22.4 5.1 18 2Z"/>
-    </symbol>
     <symbol id="arrow" viewBox="0 0 24 24">
       <path d="M4 12h16m-7-7 7 7-7 7"/>
     </symbol>
@@ -23,14 +19,14 @@
 
   <div class="intro" id="intro" aria-hidden="true">
     <div class="intro-content">
-      <div class="brand"><svg><use href="#bird"/></svg>AnyBirdie</div>
+      <div class="brand"><img src="assets/entrance/logotype-short.svg" alt="AnyBirdie"></div>
       <p>Welcome to AnyBirdie</p>
     </div>
   </div>
 
   <div class="home" id="home" inert>
     <header>
-      <h1 class="brand"><svg aria-hidden="true"><use href="#bird"/></svg>AnyBirdie</h1>
+      <h1 class="brand"><img class="sand" src="assets/entrance/logotype-short.svg" alt="AnyBirdie"><img class="charcoal" src="assets/entrance/logotype-short-dark.svg" alt="AnyBirdie"></h1>
       <label class="appearance">
         <input type="checkbox" role="switch" aria-label="Dark mode" checked>
         <span class="track" aria-hidden="true">
@@ -46,20 +42,20 @@
     </header>
 
     <main aria-label="Choose an option">
-      <button class="panel booking" data-route="booking" type="button">
-        <img src="assets/entrance/booking.webp" width="1122" height="1402" alt="" draggable="false">
+      <a class="panel booking" data-route="booking" href="#booking">
+        <span class="scene"><img src="assets/entrance/putt.svg" width="600" height="420" alt="" draggable="false"></span>
         <span class="action">
           <span class="label">Make a Booking</span>
           <span class="indicator" aria-hidden="true"><svg><use href="#arrow"/></svg></span>
         </span>
-      </button>
-      <button class="panel discover" data-route="discover" type="button">
-        <img src="assets/entrance/discover.webp" width="1122" height="1402" alt="" draggable="false">
+      </a>
+      <a class="panel discover" data-route="discover" href="#discover">
+        <span class="scene"><img src="assets/entrance/bays.svg" width="600" height="420" alt="" draggable="false"></span>
         <span class="action">
           <span class="label">Discover AnyBirdie</span>
           <span class="indicator" aria-hidden="true"><svg><use href="#arrow"/></svg></span>
         </span>
-      </button>
+      </a>
     </main>
 
     <footer>
