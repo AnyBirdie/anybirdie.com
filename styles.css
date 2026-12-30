@@ -1,14 +1,14 @@
 @font-face {
-  font-family: "DM Sans";
-  src: url("assets/fonts/dm-sans.woff2") format("woff2");
-  font-weight: 300 600;
+  font-family: "Quicksand";
+  src: url("assets/fonts/quicksand.woff2") format("woff2");
+  font-weight: 300 700;
   font-display: swap;
 }
 
 * { box-sizing: border-box; }
 html, body { margin: 0; overflow: hidden; background: #000; overscroll-behavior: none; }
 body {
-  font: 500 16px/1.2 "DM Sans", Arial, sans-serif;
+  font: 500 16px/1.2 "Quicksand", Arial, sans-serif;
   color: #fff;
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;

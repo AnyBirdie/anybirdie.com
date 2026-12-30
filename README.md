@@ -8,9 +8,19 @@ Tap the welcome screen or press Enter to skip the intro. The installation banner
 
 After the first automatic putt, tilt a supported phone to move the ball. Tap Enable tilt if prompted. The ball resets after dropping into the cup or rolling off the edge. Desktop browsers continue the automatic putt.
 
-The booking card opens Katong and Kitchener in place. Choose a location, select a date and submit to see session times in Singapore time. Scroll across dates or use the day controls. Selected times show the bay and mode. When adding another time, reuse the setup from the closest earlier selection if available, or choose a different one. Tap a selected time to edit or remove it. Use Back or Escape to return.
+The booking card opens Katong and Kitchener in place. Choose a location, select a date and submit to see session times in Singapore time. The ball drops into the cup once the times are ready. Scroll across dates or use the day controls. Select the outlet name to switch locations while keeping the current date. Each location keeps its own selections.
 
-GitHub Pages and the standalone file show **sample times**. Nothing is booked or held. The discovery and support destinations are still blank previews.
+Blue indicates Bay 1 and green indicates Bay 2. A hollow light means that bay is unavailable. Tap the lights for details or select the time to choose a bay and mode. When adding another time, reuse the setup from the closest earlier selection if available, or choose a different one. Tap a selected time to edit or remove it. Use Back or Escape to return.
+
+GitHub Pages and the standalone file show **sample times**. Nothing is booked or held. The support destination remains a blank preview.
+
+## Discover
+
+[Discover AnyBirdie](https://anybirdie.github.io/anybirdie.com/#discover) opens the scrolling landing page. The 2026 figures are illustrative estimates based on 265 days, nine booked hours per day, three groups per hour, one game per group and two visitors per group. Repeat visits count separately.
+
+Location suggestions, franchise proposals and order requests open an email draft addressed to the team. Visitors send the draft in their own email app. The site does not store submissions or collect payments.
+
+The walkthrough adapts the supplied simulator demo. It loads as the section approaches the viewport and includes a text alternative for reduced motion. The shop pairs the original [AnyBirdie gift card](assets/discover/gift-card-original.png) with a [brushed-metal concept](assets/discover/gift-card-metal.webp). The lifestyle and pantry concepts are generated illustrations. The gallery identifies illustrative bay assignments separately from the two outlet exteriors.
 
 ## Availability
 
@@ -37,4 +47,4 @@ Run `node scripts/export.mjs` to generate `AnyBirdie.html` in the project root. 
 
 ## Assets
 
-The [putting green](assets/entrance/putt.svg) and [two-bay simulator](assets/entrance/bays.svg) are SVG illustrations. The site uses the supplied short AnyBirdie wordmarks, converted to outlines with [Quicksand](assets/fonts/quicksand-LICENSE.txt), and locally served [DM Sans](assets/fonts/dmsans-LICENSE.txt) for interface text.
+The [putting green](assets/entrance/putt.svg) and [two-bay simulator](assets/entrance/bays.svg) are SVG illustrations. The site uses the supplied short AnyBirdie wordmarks as outlines and serves [Quicksand](assets/fonts/quicksand-LICENSE.txt) locally for all interface text.

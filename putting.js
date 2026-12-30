@@ -5,7 +5,7 @@
   if (!orientation || !navigator.maxTouchPoints || !matchMedia("(pointer: coarse) and (hover: none)").matches) return;
 
   const green = document.querySelector(".putt");
-  const edge = green.querySelector("#island");
+  const edge = document.querySelector("#island");
   const ball = green.querySelector(".putt-ball");
   const dimples = green.querySelector(".putt-texture");
   const shadow = green.querySelector(".putt-shadow");

@@ -12,10 +12,13 @@ const venues = get(".venues");
 const schedule = get("#schedule");
 const timeline = get("#timeline");
 const picker = get("#picker");
+const outletToggle = get("#outlet-toggle");
+const outletOptions = get("#outlet-options");
+const bayTip = get("#bay-tip");
 const labels = { katong: "Katong", kitchener: "Kitchener" };
 const games = { course: "Course Game", range: "Range" };
-const selections = new Map();
-const inventory = new Map();
+const outlets = new Map();
+let selections, inventory;
 const results = new Map();
 
 let venue;
@@ -34,6 +37,7 @@ const dayTitle = day => day === today() ? "Today, " + pretty(day, { day:"numeric
 const displayRange = slot => slot.start + " – " + slot.end;
 const displaySetup = ({ bay, mode }) => `Bay ${bay} · ${games[mode]}`;
 const keyFor = (day, start) => day + "/" + start;
+const bayAvailable = (slot, bay) => Array.isArray(slot.bays[bay]) && slot.bays[bay].some(mode => Object.hasOwn(games, mode));
 const motion = ms => reduced.matches ? 60 : ms;
 const fadeView = (node, from, to, ms) => node.animate([
   { opacity: from }, { opacity: to }
@@ -56,7 +60,7 @@ function enterVenues(push = true) {
   const opening = page === "entry";
   page = "venues";
   if (push) remember(page);
-  venues.classList.remove("merging");
+  venues.classList.remove("fading", "merging");
   venues.querySelector(".chosen")?.classList.remove("chosen");
   setPanel(venues);
   if (opening) {
@@ -88,8 +92,12 @@ async function chooseVenue(button) {
   const id = ++changeId;
   venues.inert = true;
   button.classList.add("chosen");
+  venues.classList.add("fading");
+  const fades = button.querySelector("img").getAnimations().filter(a => a.transitionProperty === "opacity");
+  await Promise.allSettled(fades.map(a => a.finished));
+  if (id !== changeId) return;
   venues.classList.add("merging");
-  await pause(motion(440));
+  await Promise.allSettled(button.getAnimations().map(a => a.finished));
   if (id !== changeId) return;
   await fadeView(venues, 1, 0, 160);
   if (id !== changeId) return;
@@ -97,10 +105,15 @@ async function chooseVenue(button) {
   remember("calendar");
 }
 
+function activateOutlet(nextVenue) {
+  if (!outlets.has(nextVenue)) outlets.set(nextVenue, { selections: new Map(), inventory: new Map() });
+  venue = nextVenue;
+  ({ selections, inventory } = outlets.get(venue));
+}
+
 function openCalendar(nextVenue, selected) {
   cancelRequest();
-  if (nextVenue !== venue) selections.clear();
-  venue = nextVenue;
+  activateOutlet(nextVenue);
   date = selected && selected >= today() ? selected : null;
   month = (date || today()).slice(0, 7) + "-01";
   page = "calendar";
@@ -198,41 +211,62 @@ async function loadDay(location, day, signal) {
     if (!clock.test(slot.start) || !clock.test(slot.end) || !slot.bays || seen.has(slot.start)) throw new Error("Invalid session");
     seen.add(slot.start);
     if (Date.parse(day + "T" + slot.start + ":00+08:00") <= Date.now()) return false;
-    return [1, 2].some(bay => Array.isArray(slot.bays[bay]) && slot.bays[bay].some(mode => Object.hasOwn(games, mode)));
+    return [1, 2].some(bay => bayAvailable(slot, bay));
   }).sort((a, b) => a.start.localeCompare(b.start));
-}
-
-function tilt(x, y) {
-  const orbit = get(".orbit");
-  orbit.style.setProperty("--tilt-x", Math.max(-30, Math.min(30, x)) + "deg");
-  orbit.style.setProperty("--tilt-y", Math.max(-30, Math.min(30, y)) + "deg");
 }
 
 function cancelRequest() {
   changeId++;
   request?.abort();
   request = null;
+  hideBayTip();
+  showOutlets(false);
+  setSwitching(false);
   get(".discover").inert = get("footer").inert = false;
 }
 
-function loadingMotion(signal) {
+// Approach the cup while the request is pending. Only success can finish the putt.
+async function loadingPutt(result, signal) {
+  const ball = get(".load-ball");
+  const shadow = get(".load-shadow");
+  const dimples = get(".load-texture");
   const message = get("#load-message");
-  const lines = ["We’re preparing the bays…", "We’re setting up the tees…", "Checking session times…"];
-  let phase = 0;
-  message.textContent = lines[0];
-  const interval = setInterval(async () => {
-    await fadeView(message, 1, 0, 140);
-    if (signal.aborted) return;
-    message.textContent = lines[++phase % lines.length];
-    fadeView(message, 0, 1, 160);
-  }, 1250);
-  signal.addEventListener("abort", () => clearInterval(interval), { once: true });
-  if (reduced.matches) return;
-  window.addEventListener("deviceorientation", e => tilt(e.gamma, e.beta - 35), { signal });
-  loading.addEventListener("pointermove", e => {
-    const rect = loading.getBoundingClientRect();
-    tilt((e.clientX - rect.left) / rect.width * 60 - 30, 30 - (e.clientY - rect.top) / rect.height * 60);
-  }, { signal });
+  const start = performance.now();
+  let progress = 0;
+  let frame;
+  function paint(t, drop = 0) {
+    const x = 192 + 189 * t;
+    const y = 250 - 61 * t + 15 * t * t + 42 * drop;
+    ball.style.transform = "translate(" + x + "px," + y + "px)";
+    dimples.style.transform = "rotate(" + 690 * t + "deg)";
+    shadow.style.opacity = Math.max(0, Math.min(1, (1 - t) * 7));
+  }
+  function approach(now) {
+    progress = .86 * (1 - Math.exp(-(now - start) / 4200));
+    paint(progress);
+    frame = requestAnimationFrame(approach);
+  }
+  paint(0);
+  message.textContent = "Checking session times…";
+  if (!reduced.matches) frame = requestAnimationFrame(approach);
+  const slots = await result;
+  cancelAnimationFrame(frame);
+  if (signal.aborted || !slots || reduced.matches) return slots;
+
+  const finish = performance.now();
+  const duration = 310 + 340 * (1 - progress);
+  await new Promise(resolve => {
+    function roll(now) {
+      if (signal.aborted) return resolve();
+      const t = Math.max(0, Math.min(1, (now - finish) / duration));
+      const drop = Math.max(0, Math.min(1, (now - finish - duration) / 155));
+      paint(progress + (1 - progress) * t * (1.6 - .6 * t), drop * drop);
+      if (drop === 1) resolve();
+      else requestAnimationFrame(roll);
+    }
+    requestAnimationFrame(roll);
+  });
+  return slots;
 }
 
 async function submitDay(push = true) {
@@ -251,15 +285,14 @@ async function submitDay(push = true) {
   if (id !== changeId) return;
   setPanel(loading);
   get("#retry-day").hidden = true;
-  get(".loader-art").hidden = false;
+  get(".loader-art").removeAttribute("hidden");
   fadeView(loading, 0, 1, 250);
   get(".loading-back").focus({ preventScroll: true });
-  loadingMotion(signal);
-  const [slots] = await Promise.all([result, pause(preview ? 2350 : 450)]);
+  const slots = await loadingPutt(result, signal);
   if (id !== changeId) return;
   if (!slots) {
     request.abort();
-    get(".loader-art").hidden = true;
+    get(".loader-art").setAttribute("hidden", "");
     get("#load-message").textContent = "We couldn’t load session times. Please try again.";
     get("#retry-day").hidden = false;
     return;
@@ -283,6 +316,45 @@ function daySection(day) {
   return section;
 }
 
+let tipButton;
+function hideBayTip() {
+  if (!tipButton) return;
+  tipButton.setAttribute("aria-expanded", "false");
+  tipButton = null;
+  bayTip.hidden = true;
+}
+
+function toggleBayTip(button, availability) {
+  const close = button === tipButton;
+  hideBayTip();
+  if (close) return;
+  tipButton = button;
+  button.setAttribute("aria-expanded", "true");
+  bayTip.innerHTML = availability.map((available, index) =>
+    `<div><i class="light-dot bay-${index + 1}"></i>${index ? "Green" : "Blue"} means Bay ${index + 1}<span>${available ? "Available" : "Unavailable"}</span></div>`
+  ).join("") + "<small>Hollow lights mean unavailable.</small>";
+  bayTip.hidden = false;
+  const box = button.getBoundingClientRect();
+  const left = Math.min(box.right - bayTip.offsetWidth, innerWidth - bayTip.offsetWidth - 12);
+  bayTip.style.left = Math.max(12, left) + "px";
+  bayTip.style.top = (box.top > bayTip.offsetHeight + 12
+    ? box.top - bayTip.offsetHeight - 4 : box.bottom + 4) + "px";
+}
+
+function bayLights(slot) {
+  const availability = [1, 2].map(bay => bayAvailable(slot, bay));
+  const button = document.createElement("button");
+  button.className = "bay-lights";
+  button.innerHTML = availability.map((on, i) =>
+    `<i class="light-dot bay-${i + 1}${on ? "" : " off"}"></i>`).join("");
+  const detail = availability.map((on, i) => "Bay " + (i + 1) + (on ? " available" : " unavailable"));
+  button.setAttribute("aria-label", [displayRange(slot), ...detail, "Explain lights"].join(", "));
+  button.setAttribute("aria-expanded", "false");
+  button.setAttribute("aria-controls", "bay-tip");
+  button.onclick = () => toggleBayTip(button, availability);
+  return button;
+}
+
 function renderSlot(row) {
   const key = row.dataset.key;
   const selection = selections.get(key);
@@ -303,16 +375,25 @@ function renderSlot(row) {
 
 function drawDay(section, slots) {
   const day = section.dataset.date;
+  // Recheck restored choices against the latest inventory for this outlet.
+  let changed = false;
+  for (const [key, choice] of selections) {
+    if (!key.startsWith(day + "/")) continue;
+    const slot = slots.find(item => item.start === choice.slot.start);
+    if (slot && bayAvailable(slot, choice.bay) && slot.bays[choice.bay].includes(choice.mode)) {
+      choice.slot = slot;
+    } else {
+      selections.delete(key);
+    }
+    changed = true;
+  }
+  if (changed) renderSelections();
   section.replaceChildren();
   const heading = document.createElement("h3");
-  heading.innerHTML = `${dayTitle(day)} <span>${slots.length} ${slots.length === 1 ? "time" : "times"}</span>`;
+  const count = slots.length ? slots.length + (slots.length === 1 ? " time" : " times") : "No times left";
+  heading.innerHTML = `${dayTitle(day)} <span>${count}</span>`;
   section.append(heading);
-  if (!slots.length) {
-    const note = document.createElement("p");
-    note.className = "notice";
-    note.textContent = "No sessions left on this date. Scroll for the next day.";
-    section.append(note);
-  }
+  section.dataset.ready = "";
   for (const slot of slots) {
     const key = keyFor(day, slot.start);
     inventory.set(key, slot);
@@ -321,7 +402,10 @@ function drawDay(section, slots) {
     row.dataset.key = key;
     renderSlot(row);
     row.onclick = () => chooseSlot(key);
-    section.append(row);
+    const item = document.createElement("div");
+    item.className = "slot";
+    item.append(row, bayLights(slot));
+    section.append(item);
   }
 }
 
@@ -354,16 +438,37 @@ async function addDay(day, first = false, section = null) {
   return pending;
 }
 
+// Short days flow into the next date. Fill past the viewport before prepending
+// earlier dates so the scroll position can stay anchored on the requested day.
+async function fillAhead(section) {
+  if (!request) return;
+  const { signal } = request;
+  while (!signal.aborted && section.isConnected && timeline.clientHeight &&
+         timeline.scrollHeight - section.offsetTop < timeline.clientHeight + 120) {
+    const last = timeline.lastElementChild;
+    await addDay(moveDay(last.dataset.date, 1));
+    if (last === timeline.lastElementChild || !timeline.lastElementChild.hasAttribute("data-ready")) break;
+  }
+}
+
 function trackDay() {
-  if (page !== "times") return;
+  if (page !== "times" || !request) return;
+  hideBayTip();
   const sections = [...timeline.children];
   const current = sections.filter(section => section.offsetTop <= timeline.scrollTop + 4).at(-1);
   if (!current) return;
   focusedDay = current.dataset.date;
   get("#prev-day").disabled = focusedDay <= today();
-  if (timeline.scrollTop < 120) addDay(moveDay(sections[0].dataset.date, -1), true);
+  if (current === sections[0] && current.hasAttribute("data-ready") &&
+      timeline.scrollTop < 120 && timeline.scrollHeight > timeline.clientHeight) {
+    addDay(moveDay(sections[0].dataset.date, -1), true);
+  }
   if (timeline.scrollHeight - timeline.scrollTop - timeline.clientHeight < 150) {
-    addDay(moveDay(sections.at(-1).dataset.date, 1));
+    const last = sections.at(-1);
+    if (!last.hasAttribute("data-ready")) return;
+    addDay(moveDay(last.dataset.date, 1)).then(() => {
+      if (last.isConnected && last !== timeline.lastElementChild) trackDay();
+    });
   }
 }
 
@@ -373,10 +478,67 @@ async function jumpToDay(offset) {
   await addDay(target, offset < 0);
   const section = timeline.querySelector(`[data-date="${target}"]`);
   if (!section || page !== "times") return;
+  await fillAhead(section);
+  if (!section.isConnected || page !== "times") return;
   timeline.scrollTo({ top: section.offsetTop, behavior: reduced.matches ? "instant" : "smooth" });
 }
 
-function presentSchedule(slots) {
+function showOutlets(open) {
+  hideBayTip();
+  outletOptions.hidden = !open;
+  outletToggle.setAttribute("aria-expanded", open);
+  if (open) outletOptions.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });
+}
+
+function setSwitching(busy) {
+  schedule.setAttribute("aria-busy", busy);
+  for (const node of [timeline, get("#basket"), get("#review"), get(".day-nav"), outletToggle]) node.inert = busy;
+}
+
+async function switchOutlet(nextVenue) {
+  showOutlets(false);
+  outletToggle.focus({ preventScroll: true });
+  if (nextVenue === venue) return;
+  const day = focusedDay;
+  const { signal } = request;
+  setSwitching(true);
+  get("#time-zone").textContent = "Checking " + labels[nextVenue] + "…";
+  const slots = await loadDay(nextVenue, day, signal).catch(() => null);
+  if (signal.aborted) return;
+  if (!slots) {
+    setSwitching(false);
+    get("#time-zone").textContent = "Couldn’t load " + labels[nextVenue] + ". Try again.";
+    return;
+  }
+  await fadeView(timeline, 1, 0, 150);
+  if (signal.aborted) return;
+  cancelRequest();
+  activateOutlet(nextVenue);
+  date = day;
+  history.replaceState({ booking: "times", venue, date }, "");
+  presentSchedule(slots, true);
+}
+
+outletToggle.onclick = () => showOutlets(outletOptions.hidden);
+for (const item of outletOptions.children) item.onclick = () => switchOutlet(item.dataset.outlet);
+get(".outlet").addEventListener("keydown", event => {
+  if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+  event.preventDefault();
+  if (outletOptions.hidden) return showOutlets(true);
+  const options = [...outletOptions.children];
+  const direction = event.key === "ArrowDown" ? 1 : -1;
+  options[(options.indexOf(document.activeElement) + direction + options.length) % options.length].focus();
+});
+function closePopups(event) {
+  if (!outletOptions.hidden && !event.target.closest(".outlet")) showOutlets(false);
+  if (!event.target.closest(".bay-lights, #bay-tip")) hideBayTip();
+}
+document.addEventListener("pointerdown", closePopups);
+document.addEventListener("focusin", closePopups);
+window.addEventListener("resize", hideBayTip);
+new ResizeObserver(trackDay).observe(timeline);
+
+function presentSchedule(slots, switched = false) {
   page = "times";
   request = new AbortController();
   results.clear();
@@ -384,6 +546,8 @@ function presentSchedule(slots) {
   home.classList.add("show-times");
   schedule.hidden = false;
   get("#schedule-title").textContent = labels[venue];
+  outletToggle.setAttribute("aria-label", labels[venue] + ", change outlet");
+  for (const item of outletOptions.children) item.setAttribute("aria-pressed", item.dataset.outlet === venue);
   get("#time-zone").textContent = preview ? "Sample times · Singapore" : "Singapore time · SGT";
   const section = daySection(date);
   timeline.replaceChildren(section);
@@ -391,9 +555,10 @@ function presentSchedule(slots) {
   results.set(date, Promise.resolve());
   timeline.scrollTop = 0;
   renderSelections();
-  trackDay();
-  fadeView(schedule, 0, 1, 420);
-  get("#change-day").focus({ preventScroll: true });
+  get("#prev-day").disabled = date <= today();
+  fillAhead(section).then(() => { if (section.isConnected) trackDay(); });
+  fadeView(switched ? timeline : schedule, 0, 1, switched ? 230 : 420);
+  (switched ? outletToggle : get("#change-day")).focus({ preventScroll: true });
 }
 
 function selectionList() {
@@ -486,7 +651,7 @@ function chooseSlot(key) {
   }
 
   for (const bay of [1, 2]) {
-    if (!Array.isArray(slot.bays[bay]) || !slot.bays[bay].some(mode => Object.hasOwn(games, mode))) continue;
+    if (!bayAvailable(slot, bay)) continue;
     const button = document.createElement("button");
     button.textContent = "Bay " + bay;
     button.dataset.bay = bay;
@@ -495,7 +660,7 @@ function chooseSlot(key) {
   }
   const preferred = current || previous;
   const available = slot.bays[preferred?.bay];
-  if (Array.isArray(available) && available.some(mode => Object.hasOwn(games, mode))) {
+  if (preferred && bayAvailable(slot, preferred.bay)) {
     selectBay(preferred.bay);
   }
   let repeat;
@@ -549,7 +714,13 @@ async function restore(state) {
     fadeView(get("main"), 0, 1, 260);
   }
   if (state?.booking === "venues") return enterVenues(false);
-  if (state?.booking === "calendar") return openCalendar(state.venue, state.date);
+  if (state?.booking === "calendar") {
+    if (previous === "times") {
+      history.replaceState({ booking: "calendar", venue, date: focusedDay }, "");
+      return openCalendar(venue, focusedDay);
+    }
+    return openCalendar(state.venue, state.date);
+  }
   if (state?.booking === "times") {
     openCalendar(state.venue, state.date);
     return submitDay(false);
@@ -568,6 +739,11 @@ window.addEventListener("popstate", event => {
 });
 window.addEventListener("keydown", event => {
   if (event.key !== "Escape" || event.defaultPrevented || document.querySelector("dialog[open]") || home.inert) return;
+  if (!bayTip.hidden) return hideBayTip();
+  if (!outletOptions.hidden) {
+    showOutlets(false);
+    return outletToggle.focus({ preventScroll: true });
+  }
   if (page === "loading") openCalendar(venue, date);
   else if (page !== "entry") history.back();
 });

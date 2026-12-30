@@ -2,6 +2,8 @@
 
 const intro = document.querySelector("#intro");
 const home = document.querySelector("#home");
+const explore = document.querySelector("#explore");
+const exploreTheme = document.querySelector("#explore-theme");
 const theme = document.querySelector(".appearance input");
 const themeColor = document.querySelector('meta[name="theme-color"]');
 const statusText = document.querySelector("#status");
@@ -17,9 +19,16 @@ let lastChoice;
 
 function setTheme(dark) {
   theme.checked = dark;
+  exploreTheme.checked = dark;
   home.classList.toggle("light", !dark);
-  themeColor.content = dark || !home.classList.contains("visible") ? "#000000" : "#ffffff";
+  explore.classList.toggle("light", !dark);
+  themeColor.content = dark || !(home.classList.contains("visible") || explore.classList.contains("visible")) ? "#000000" : "#ffffff";
 }
+
+exploreTheme.addEventListener("change", () => {
+  theme.checked = exploreTheme.checked;
+  theme.dispatchEvent(new Event("change"));
+});
 
 theme.addEventListener("change", () => {
   setTheme(theme.checked);
@@ -27,8 +36,16 @@ theme.addEventListener("change", () => {
   catch { /* Storage can be unavailable when opening the standalone file. */ }
 });
 
-function showHome() {
-  sequence++;
+async function showHome() {
+  const id = ++sequence;
+  if (!explore.hidden) {
+    explore.querySelector("dialog[open]")?.close();
+    explore.classList.remove("visible");
+    explore.inert = true;
+    await Promise.allSettled(explore.getAnimations().map(a => a.finished));
+    if (id !== sequence) return;
+    explore.hidden = true;
+  }
   intro.hidden = true;
   home.hidden = false;
   home.inert = false;
@@ -52,14 +69,23 @@ function showDestination(button) {
   const id = ++sequence;
   intro.hidden = true;
   home.classList.remove("visible");
-  // Navigate now. Let only the visual fade finish before hiding the controls.
-  Promise.allSettled(home.getAnimations().map(a => a.finished)).then(() => {
-    if (id === sequence) home.hidden = true;
-  });
   home.inert = true;
   themeColor.content = "#000000";
   document.title = button.dataset.title + " · AnyBirdie";
-  statusText.textContent = "Blank preview. Go back to return to AnyBirdie.";
+  Promise.allSettled(home.getAnimations().map(a => a.finished)).then(() => {
+    if (id !== sequence) return;
+    home.hidden = true;
+    if (button.dataset.route === "discover") {
+      explore.hidden = false;
+      explore.inert = false;
+      explore.scrollTop = 0;
+      explore.getBoundingClientRect();
+      explore.classList.add("visible");
+      setTheme(theme.checked);
+      explore.focus({ preventScroll: true });
+    }
+  });
+  statusText.textContent = button.dataset.route === "discover" ? "Discover AnyBirdie" : "Blank preview. Go back to return to AnyBirdie.";
 }
 
 async function welcome() {
@@ -144,6 +170,7 @@ for (const button of buttons) {
 intro.addEventListener("click", showHome);
 window.addEventListener("popstate", renderLocation);
 window.addEventListener("keydown", event => {
+  if (explore.querySelector("dialog[open]")) return;
   if (!intro.hidden && ["Enter", " ", "Escape", "Tab"].includes(event.key)) {
     if (event.key !== "Tab") event.preventDefault();
     showHome();
