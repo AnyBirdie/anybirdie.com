@@ -88,39 +88,65 @@
   };
 
   const products = [
-    ["Gift cards", "assets/discover/gift-card-metal.webp", "Give someone time on the green with an AnyBirdie gift card.", "Preferred gift value", "e.g. S$100", "gift-cards"],
-    ["Session packages", "assets/discover/packages.webp", "Plan a series of rounds or practice sessions. Ask about packages for your preferred outlet and how often you’d like to play.", "Sessions and location", "e.g. Five visits to Katong", "packages"],
-    ["Subscriptions", "assets/discover/tee-box.webp", "Make golf part of your weekly routine. Ask our team for current subscription options and pricing.", "How often would you play?", "e.g. Twice a week"],
-    ["Birthday surprises", "assets/discover/birthday.webp", "Plan a private birthday round. Share your date and the surprise you have in mind so the team can confirm what’s possible.", "Date and celebration plans", "e.g. 18 April, four guests"],
-    ["Get-togethers", "assets/discover/get-together.webp", "Bring friends or colleagues together for a session in a private suite. Ask about a group package for your date.", "Date and group size", "e.g. 3 May, six guests"]
+    {
+      id: "gift-cards", name: "Gift cards", src: "assets/discover/gift-card-metal.webp",
+      description: "Give someone time on the green. An AnyBirdie gift card lets them plan a round or a practice session.",
+      question: "Hi, I’d like to buy an AnyBirdie gift card. What values are available and how can I send one as a gift?",
+      reply: "What gift value do you have in mind, and when would you like it delivered? The team can confirm the available amounts and delivery options."
+    },
+    {
+      id: "packages", name: "Session packages", src: "assets/discover/packages.webp",
+      description: "Plan a series of practice sessions or rounds with friends. Find a package that fits how often you play.",
+      question: "Hi, could you tell me about your session packages, including prices, how many sessions are included and when they expire?",
+      reply: "How many sessions are you looking for, and would you prefer Katong or Kitchener? Include both details so the team can suggest a package."
+    },
+    {
+      id: "subscriptions", name: "Subscriptions", src: "assets/discover/tee-box.webp",
+      description: "Make golf part of your weekly routine. Explore subscription options for regular practice and course play.",
+      question: "Hi, I’m interested in AnyBirdie subscriptions. What plans are available, how much do they cost and what’s included?",
+      reply: "How often would you like to play each week? Your preferred outlet and usual playing times will help the team suggest a plan."
+    },
+    {
+      id: "birthday-surprises", name: "Birthday surprises", src: "assets/discover/birthday.webp",
+      description: "Plan a birthday round in a private Suite. Tell us who’s coming and what kind of surprise you have in mind.",
+      question: "Hi, I’d like to plan a birthday surprise at AnyBirdie. Could you share the celebration options and pricing?",
+      reply: "What date are you planning for and how many guests will be joining? Include any surprises you have in mind so the team can check what’s possible."
+    },
+    {
+      id: "get-togethers", name: "Get-togethers", src: "assets/discover/get-together.webp",
+      description: "Bring friends or colleagues together for a private golf session. A Suite gives your group both bays and the lounge.",
+      question: "Hi, I’m planning a get-together at AnyBirdie. Could you share your group packages, capacity and pricing?",
+      reply: "How many people are coming, and do you have a date and outlet in mind? Those details will help the team check space and pricing."
+    }
   ];
   const rail = find(".offers");
   const product = find("#product");
   const productImage = product.querySelector("img");
-  function openProduct([name, src, description, label, hint]) {
-    const form = product.querySelector("form");
-    const input = form.querySelector("input");
-    form.reset();
-    find("#product-name").textContent = name;
-    productImage.src = src;
-    find("#product .description").textContent = description;
-    find("#product .mail-help").hidden = true;
-    find("#order-label span").textContent = label + " (optional)";
-    input.placeholder = hint;
-    form.onsubmit = event => {
-      event.preventDefault();
-      composeEmail(form, "AnyBirdie · " + name, "Hello AnyBirdie,\n\nI’d like to order " + name.toLowerCase() +
-        ". Please confirm options, pricing and how to pay." + (input.value.trim() ? "\n\n" + label + " — " + input.value.trim() : ""));
+  const enquire = find("#product-chat");
+  function openProduct(item) {
+    find("#product-name").textContent = item.name;
+    productImage.src = item.src;
+    find("#product-description").textContent = item.description;
+    enquire.onclick = async () => {
+      if (!product.open || explore.inert) return;
+      const shopReturn = { top: explore.scrollTop, card: item.id };
+      history.replaceState({ ...history.state, shopReturn }, "");
+      product.close();
+      // Only a deliberate click sends the prompt. Back, Forward and refresh just navigate.
+      const opened = await navigate(home.querySelector('[data-route="support"]'), { fromShop: true });
+      if (opened) supportChat.enquire(item);
     };
     product.showModal();
     product.scrollTop = 0;
-    product.querySelector(".dismiss").focus({ preventScroll: true });
+    enquire.focus({ preventScroll: true });
   }
   for (const item of products) {
     const card = document.createElement("button");
     card.className = "offer";
-    if (item[5]) card.id = item[5];
-    card.innerHTML = '<img loading="lazy" alt="" src="' + item[1] + '"><span>' + item[0] + '<i aria-hidden="true">+</i></span>';
+    card.id = item.id;
+    card.setAttribute("aria-haspopup", "dialog");
+    card.setAttribute("aria-controls", "product");
+    card.innerHTML = '<img loading="lazy" alt="" src="' + item.src + '"><span>' + item.name + '<i aria-hidden="true">+</i></span>';
     card.onclick = () => openProduct(item);
     rail.append(card);
   }

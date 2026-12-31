@@ -1,0 +1,106 @@
+// Serve the repository from a mock origin. Never transmit a test enquiry.
+const { test, before, after } = require("node:test");
+const assert = require("node:assert/strict");
+const path = require("node:path");
+const { chromium, webkit } = require("playwright");
+const root = "https://anybirdie.invalid/";
+let browser;
+before(async () => {
+  browser = process.env.WEBKIT ? await webkit.launch() : await chromium.launch({ channel: process.env.CHROME_CHANNEL || "chrome" });
+});
+after(() => browser.close());
+
+async function fixture(t, width, route = "#discover") {
+  const page = await browser.newPage({ viewport: { width, height: 800 }, reducedMotion: "reduce" });
+  const errors = [];
+  page.setDefaultTimeout(4500);
+  page.on("pageerror", e => errors.push(e.message));
+  await page.route("**/*", route => {
+    const request = route.request();
+    if (request.method() !== "GET" || !request.url().startsWith(root)) {
+      errors.push("Unexpected request");
+      return route.abort();
+    }
+    const file = new URL(request.url()).pathname.slice(1) || "index.html";
+    return route.fulfill({ path: path.join(__dirname, "..", file) });
+  });
+  t.after(async () => {
+    await page.close();
+    assert.deepEqual(errors, []);
+  });
+  await page.goto(root + route);
+  return page;
+}
+
+const offers = [
+  ["gift-cards", "Gift cards", "gift card"],
+  ["packages", "Session packages", "session packages"],
+  ["subscriptions", "Subscriptions", "subscriptions"],
+  ["birthday-surprises", "Birthday surprises", "birthday surprise"],
+  ["get-togethers", "Get-togethers", "get-together"]
+];
+
+test("all shop cards open details and post exactly one relevant enquiry on explicit click", async t => {
+  const page = await fixture(t, 1280);
+  await page.locator('[data-jump="shop"]').first().click();
+  for (const [index, [id, title, keyword]] of offers.entries()) {
+    const card = page.locator("#" + id);
+    await card.click();
+    assert.equal(await page.innerText("#product-name"), title);
+    assert.ok((await page.innerText("#product-description")).length > 45);
+    assert.equal(await page.locator("#product img").getAttribute("src"), await card.locator("img").getAttribute("src"));
+    assert.equal(await page.locator("#product input").count(), 0);
+    assert.equal(await page.locator(".mine").count(), index);
+    await page.locator("#product-chat").evaluate(button => { button.click(); button.click(); });
+    await page.waitForSelector("#chat.visible");
+    await page.waitForFunction(n => document.querySelectorAll("#chat-log a").length === n, index + 1);
+    assert.equal(page.url(), root + "#support");
+    assert.equal(await page.locator(".mine").count(), index + 1);
+    const message = await page.locator(".mine .chat-bubble").last().innerText();
+    assert.ok(message.toLowerCase().includes(keyword));
+    assert.equal(await page.inputValue("#chat-input"), "");
+    await page.click("#leave-chat");
+    await page.waitForSelector("#explore.visible");
+    assert.equal(page.url(), root + "#discover");
+    assert.equal(await card.evaluate(element => element === document.activeElement), true);
+    assert.equal(await page.isVisible("#product"), false);
+    const box = await card.boundingBox();
+    assert.ok(box.y < 800 && box.y + box.height > 0);
+  }
+});
+
+test("shortcuts and chat history do not replay prompts, and an unsent draft stays private", async t => {
+  const page = await fixture(t, 320, "");
+  await page.click("#intro");
+  await page.click('[data-route="support"]');
+  await page.fill("#chat-input", "An unrelated draft");
+  await page.click("#leave-chat");
+  await page.click('[data-route="discover"]');
+  await page.click('[data-offer="packages"]');
+  await page.click("#product .dismiss");
+  assert.equal(await page.locator(".mine").count(), 0);
+  await page.click('[data-offer="gift-cards"]');
+  assert.equal(await page.locator("#product").evaluate(el => el.scrollWidth <= el.clientWidth), true);
+  await page.click("#product-chat");
+  await page.waitForSelector("#chat-log .mine");
+  assert.equal(await page.inputValue("#chat-input"), "An unrelated draft");
+  assert.doesNotMatch(await page.innerText("#chat-log"), /unrelated draft/);
+  await page.goBack();
+  await page.waitForSelector("#explore.visible");
+  await page.goForward();
+  await page.waitForSelector("#chat.visible");
+  assert.equal(await page.locator(".mine").count(), 1);
+  await page.fill("#chat-input", "S$100 next Friday");
+  await page.click("#chat-form button");
+  const email = new URL(await page.locator("#chat-log a").last().getAttribute("href"));
+  assert.match(email.searchParams.get("body"), /gift card.*\n\nS\$100 next Friday/);
+  assert.doesNotMatch(email.searchParams.get("body"), /unrelated draft/);
+  await page.click("#new-chat");
+  await page.click('#reset-chat [value="reset"]');
+  await page.waitForSelector("#chat-welcome");
+  await page.fill("#chat-input", "New enquiry");
+  await page.click("#chat-form button");
+  assert.equal(new URL(await page.locator("#chat-log a").last().getAttribute("href")).searchParams.get("body"), "New enquiry");
+  await page.reload();
+  assert.equal(await page.locator("#chat-log .mine").count(), 0);
+});

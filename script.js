@@ -46,7 +46,7 @@ async function switchView(target) {
   }
   target.hidden = false;
   target.inert = false;
-  if (target === explore) explore.scrollTop = 0;
+  if (target === explore) explore.scrollTop = history.state?.shopReturn?.top ?? 0;
   target.getBoundingClientRect();
   target.classList.add("visible");
   setTheme(theme.checked);
@@ -63,10 +63,16 @@ async function showHome() {
 
 async function showDestination(button) {
   const target = destinations[button.dataset.route];
-  if (!await switchView(target)) return;
+  if (!await switchView(target)) return false;
   document.title = button.dataset.title + " · AnyBirdie";
-  target.focus({ preventScroll: true });
+  if (target === chat) {
+    document.querySelector("#leave-chat").setAttribute("aria-label", history.state?.fromShop ? "Back to Shop" : "Back to AnyBirdie");
+  }
+  const card = target === explore && history.state?.shopReturn
+    ? document.getElementById(history.state.shopReturn.card) : null;
+  (card || target).focus({ preventScroll: true });
   statusText.textContent = button.dataset.title;
+  return true;
 }
 
 async function welcome() {
@@ -105,9 +111,9 @@ async function welcome() {
   if (id === sequence) showHome();
 }
 
-function navigate(button) {
-  history.pushState({ fromEntrance: true }, "", "#" + button.dataset.route);
-  showDestination(button);
+function navigate(button, state = { fromEntrance: true }) {
+  history.pushState(state, "", "#" + button.dataset.route);
+  return showDestination(button);
 }
 
 function renderLocation() {
@@ -129,7 +135,7 @@ for (const button of buttons) {
 }
 
 function leaveDestination() {
-  if (history.state?.fromEntrance) return history.back();
+  if (history.state?.fromEntrance || history.state?.fromShop) return history.back();
   history.replaceState(null, "", location.pathname + location.search);
   showHome();
 }

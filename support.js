@@ -1,6 +1,6 @@
 "use strict";
 
-(() => {
+const supportChat = (() => {
   const find = selector => chat.querySelector(selector);
   const thread = find(".chat-scroll");
   const welcome = find("#chat-welcome");
@@ -13,6 +13,7 @@
   const reset = find("#new-chat");
   const confirmation = find("#reset-chat");
   const address = find("#email-team").href;
+  let enquiry;
 
   // Local help only. Never transmit or persist the visitor's conversation.
   const guide = {
@@ -30,7 +31,7 @@
     ],
     gifts: [
       "How do I get a gift card?",
-      "Open Discover AnyBirdie and choose Gift cards. Enter the value you have in mind and tap Request by email. Send the draft in your email app so the team can follow up."
+      "Share the gift value and delivery date you have in mind. The team can confirm available amounts, delivery options and how to buy your gift card."
     ]
   };
 
@@ -59,7 +60,7 @@
     return bubble;
   }
 
-  async function addTurn(message, answer) {
+  async function addTurn(message, answer, emailBody = message) {
     welcome.hidden = topics.hidden = more.hidden = true;
     more.setAttribute("aria-expanded", "false");
     more.textContent = "Browse topics";
@@ -75,13 +76,16 @@
     reply.textContent = answer || "This chat is a preview. To reach the support team, open an email draft with your message and send it in your email app.";
     const link = document.createElement("a");
     link.textContent = answer ? "Ask the team by email" : "Open email draft";
-    link.href = address + "&body=" + encodeURIComponent(message);
+    link.href = address + "&body=" + encodeURIComponent(emailBody);
     reply.append(link);
     more.hidden = false;
     scrollToLatest();
   }
 
-  for (const topic of topics.children) topic.onclick = () => addTurn(...guide[topic.dataset.topic]);
+  for (const topic of topics.children) topic.onclick = () => {
+    enquiry = null;
+    addTurn(...guide[topic.dataset.topic]);
+  };
   more.onclick = () => {
     topics.hidden = !topics.hidden;
     more.setAttribute("aria-expanded", !topics.hidden);
@@ -99,7 +103,11 @@
     const message = input.value.trim();
     if (!message) return;
     input.value = "";
-    addTurn(message);
+    if (enquiry) {
+      enquiry.details.push(message);
+      addTurn(message, "Your " + enquiry.name.toLowerCase() + " enquiry is ready. Open the email draft and send it to the team for a personal reply.",
+        [enquiry.question, ...enquiry.details].join("\n\n"));
+    } else addTurn(message);
     updateComposer();
     input.focus({ preventScroll: true });
   };
@@ -107,6 +115,7 @@
   confirmation.onclose = () => {
     if (confirmation.returnValue !== "reset") return;
     confirmation.returnValue = "";
+    enquiry = null;
     log.replaceChildren();
     welcome.hidden = topics.hidden = false;
     more.hidden = true;
@@ -129,4 +138,10 @@
   window.visualViewport?.addEventListener("resize", fitViewport);
   window.visualViewport?.addEventListener("scroll", fitViewport);
   fitViewport();
+  return {
+    enquire({ name, question, reply }) {
+      enquiry = { name, question, details: [] };
+      addTurn(question, reply);
+    }
+  };
 })();

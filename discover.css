@@ -118,8 +118,10 @@
 .explorer dialog::backdrop { background: #000b; backdrop-filter: blur(5px); }
 .explorer dialog img { width: 100%; display: block; object-fit: cover; max-height: 34vh; }
 #product img { height: min(33dvh, 72vw); }
-#product form { padding: clamp(22px, 3vw, 32px); gap: 15px; }
+#product .product-details { display: grid; padding: clamp(20px, 4vw, 32px); gap: 12px; }
 #product h2 { font-size: 1.65rem; }
+#product-chat { display: flex; align-items: center; justify-content: center; gap: 9px; margin-top: 10px; min-height: 46px; padding-inline: 12px; }
+#product-chat svg { width: 19px; height: 19px; stroke: currentColor; fill: none; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.65; }
 .dismiss { position: absolute; right: 15px; top: 15px; border-color: #fff6; background: #000b; color: white; }
 #photo-view { width: fit-content; }
 #photo-view img { object-fit: contain; max-height: 76dvh; }

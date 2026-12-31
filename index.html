@@ -11,10 +11,10 @@
   <link rel="manifest" href="app.webmanifest">
   <link rel="stylesheet" href="styles.css?v=support">
   <link rel="stylesheet" href="booking.css?v=days">
-  <link rel="stylesheet" href="discover.css?v=shortcuts">
+  <link rel="stylesheet" href="discover.css?v=shop-chat">
   <link rel="stylesheet" href="support.css?v=1">
   <script src="install.js?v=1" defer></script>
-  <script src="script.js?v=support" defer></script>
+  <script src="script.js?v=shop-chat" defer></script>
   <script src="putting.js?v=bay-lights" defer></script>
   <script src="booking-config.js?v=live" defer></script>
   <script src="booking-api.js?v=days" defer></script>
@@ -23,8 +23,8 @@
   <script src="phone.js?v=1" defer></script>
   <script src="my-bookings.js?v=1" defer></script>
   <script src="checkout.js?v=details" defer></script>
-  <script src="discover.js?v=support" defer></script>
-  <script src="support.js?v=1" defer></script>
+  <script src="support.js?v=shop-chat" defer></script>
+  <script src="discover.js?v=shop-chat" defer></script>
 </head>
 <body>
   <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -388,15 +388,19 @@
       <a href="mailto:team@anybirdie.com">team@anybirdie.com</a>
       <button data-jump="explore">Back to top</button>
     </div>
-    <dialog id="product" aria-labelledby="product-name">
+    <dialog id="product" aria-labelledby="product-name" aria-describedby="product-description">
       <img alt="">
-      <form>
+      <div class="product-details">
         <h2 id="product-name"></h2>
-        <p class="description"></p>
-        <label id="order-label"><span></span><input maxlength="150"></label>
-        <button type="submit" class="solid">Request by email</button>
-        <p class="mail-help" role="status" hidden></p>
-      </form>
+        <p id="product-description" class="description"></p>
+        <button type="button" id="product-chat" class="solid">
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <path d="M21 11.6c0 4.7-4 8.4-9 8.4-1.5 0-2.8-.3-4-.8L3.3 21l1.2-4.8A8 8 0 0 1 3 11.6c0-4.7 4-8.5 9-8.5s9 3.8 9 8.5Z"/>
+            <path stroke-width="2.3" d="M8.5 11.7h.01m3.49 0h.01m3.49 0h.01"/>
+          </svg>
+          Ask in support chat
+        </button>
+      </div>
       <button class="round dismiss" aria-label="Close details">×</button>
     </dialog>
     <dialog id="photo-view" aria-label="Gallery photo">

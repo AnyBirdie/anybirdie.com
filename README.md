@@ -16,13 +16,15 @@ A Suite includes both bays at one outlet. Its own service controls available sta
 
 ## Support
 
-[Contact Support](https://anybirdie.github.io/anybirdie.com/#support) opens a dedicated chat preview. The four topic replies are built into the page. Typed messages and drafts stay in memory until the visitor clears the chat or reloads. No message is delivered through the preview. An explicit email link opens the visitor’s email app, where they can review and send a message to the team.
+[Contact Support](https://anybirdie.github.io/anybirdie.com/#support) opens a dedicated chat preview. The four topic replies and the Shop guidance are built into the page. Messages and drafts stay in this tab until the visitor clears the chat or reloads. No live support agent is connected. An explicit email link opens the visitor’s email app, where they can review and send their enquiry to the team.
 
 ## Discover
 
 [Discover AnyBirdie](https://anybirdie.github.io/anybirdie.com/#discover) opens the scrolling landing page. The 2026 Year in Review shows 9K+ sessions and 16K+ golfers.
 
-The hero shortcuts lead to the shop, coaching enquiries, gift cards, session packages and the booking flow. Location suggestions, coaching enquiries, franchise proposals and order requests open an email draft addressed to the team. Visitors send the draft in their own email app. The site does not store submissions or collect payments.
+The hero shortcuts lead to the shop, coaching enquiries, gift cards, session packages and the booking flow. Location suggestions, coaching enquiries and franchise proposals open an email draft addressed to the team.
+
+Each Shop card opens a photo, description and **Ask in support chat** button. The button posts one product-specific question to the local guide. The guide suggests details to include and offers an email draft containing the question and any follow-up details. Going back restores the Shop card. Browser history and refresh never post a new question.
 
 The walkthrough adapts the supplied simulator demo. It loads as the section approaches the viewport and includes a text alternative for reduced motion. The arrival scene illustrates access via the booking link and automatic setup before arrival. The shop shows a single [AnyBirdie gift card](assets/discover/gift-card-metal.webp). The lifestyle and pantry concepts are generated illustrations. The gallery identifies illustrative bay assignments separately from the two outlet exteriors.
 
@@ -55,7 +57,7 @@ Both return and cancellation go to [the confirmation page](https://anybirdie.git
 ### Tests
 
 - Run `node --test tests/booking.test.cjs` on Node 22+ for offline API tests.
-- With Playwright and Chrome installed, run `node --test tests/booking-browser.cjs`. Set `WEBKIT=1` to run with Playwright WebKit. The suite intercepts all network traffic, including the callback and provider page. It never books live capacity.
+- With Playwright and Chrome installed, run `node --test tests/booking-browser.cjs tests/shop-browser.cjs`. Set `WEBKIT=1` to run with Playwright WebKit. The suites intercept all network traffic, including the callback and provider page. They never book live capacity or transmit enquiries.
 - The previous inventory prototype in `backend/` is independent of the public website. No sample inventory is used if the public service fails.
 
 ## Preview and export
