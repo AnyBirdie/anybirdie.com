@@ -16,6 +16,12 @@ const outletToggle = get("#outlet-toggle");
 const outletOptions = get("#outlet-options");
 const bayTip = get("#bay-tip");
 const labels = { katong: "Katong", kitchener: "Kitchener" };
+const venueMap = get("#venue-map");
+const addresses = {
+  katong: "205A East Coast Road, Singapore 428904",
+  kitchener: "147A Kitchener Road, Singapore 208524"
+};
+let mapTimer;
 const games = { course: "Course Game", range: "Range" };
 const outlets = new Map();
 let selections, inventory;
@@ -133,6 +139,12 @@ function openCalendar(nextVenue, selected) {
   page = "calendar";
   setPanel(calendar);
   get("#venue-name").textContent = labels[venue];
+  const place = "AnyBirdie " + labels[venue] + ", " + addresses[venue];
+  venueMap.href = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(place);
+  venueMap.title = "Where is this? " + addresses[venue];
+  venueMap.setAttribute("aria-label", "Where is this? Open " + place + " in Google Maps (new tab)");
+  venueMap.classList.remove("compact");
+  mapTimer = setTimeout(() => venueMap.classList.add("compact"), 5000);
   drawMonth();
   fadeView(calendar, 0, 1, 300);
   get("#change-venue").focus({ preventScroll: true });
@@ -231,6 +243,7 @@ async function loadDay(location, day, signal) {
 
 function cancelRequest() {
   changeId++;
+  clearTimeout(mapTimer);
   request?.abort();
   request = null;
   hideBayTip();

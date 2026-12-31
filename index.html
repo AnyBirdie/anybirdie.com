@@ -11,14 +11,14 @@
   <link rel="apple-touch-icon" href="assets/entrance/app-180.png">
   <link rel="manifest" href="app.webmanifest">
   <link rel="stylesheet" href="styles.css?v=support">
-  <link rel="stylesheet" href="booking.css?v=green">
+  <link rel="stylesheet" href="booking.css?v=outlet-map">
   <link rel="stylesheet" href="discover.css?v=shortcuts">
   <link rel="stylesheet" href="support.css?v=1">
   <script src="install.js?v=1" defer></script>
   <script src="script.js?v=support" defer></script>
   <script src="putting.js?v=bay-lights" defer></script>
   <script src="suite.js?v=1" defer></script>
-  <script src="booking.js?v=green" defer></script>
+  <script src="booking.js?v=outlet-map" defer></script>
   <script src="discover.js?v=support" defer></script>
   <script src="support.js?v=1" defer></script>
 </head>
@@ -169,6 +169,13 @@
           <div class="calendar-title">
             <button class="round reverse" id="change-venue" aria-label="Change location"><svg><use href="#arrow"/></svg></button>
             <h2 id="venue-name"></h2>
+            <a id="venue-map" target="_blank" rel="noopener noreferrer">
+              <span>Where is this?</span>
+              <svg viewBox="0 0 20 20" aria-hidden="true">
+                <circle cx="10" cy="5.6" r="1.1"/>
+                <path d="M10 9v5.3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+              </svg>
+            </a>
           </div>
           <div class="month">
             <div class="month-nav">
