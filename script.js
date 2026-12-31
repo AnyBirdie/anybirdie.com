@@ -119,7 +119,7 @@ function navigate(button, state = { fromEntrance: true }) {
 function renderLocation() {
   const target = buttons.find(button => location.hash === "#" + button.dataset.route);
   if (target) showDestination(target);
-  else if (!intro.hidden) welcome();
+  else if (!intro.hidden && location.hash !== "#my-bookings") welcome();
   else showHome();
 }
 

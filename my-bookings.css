@@ -1,0 +1,100 @@
+/* My Bookings shares the checkout sheet, controls, colours and type. */
+#booking-history { width: min(516px, 93vw); max-height: 91dvh; }
+#booking-history .round { flex: none; }
+#booking-history h3, #booking-history summary {
+  margin: 24px 0 12px;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -.01em;
+}
+#booking-history summary { cursor: pointer; }
+#booking-history .library-small { margin: 10px 0 0; font-size: 12.5px; }
+#booking-history p:empty { display: none; }
+#booking-history .library-status, #library-storage { color: var(--accent); }
+#booking-history input { min-width: 0; }
+#booking-history input[type=date] { appearance: none; min-height: 46px; }
+#booking-history #lookup-pin { letter-spacing: .45em; }
+#booking-history .solid, .library-secondary {
+  display: block;
+  width: 100%;
+  margin-top: 18px;
+  min-height: 46px;
+  font-weight: 600;
+}
+.library-secondary {
+  font-size: 14px;
+  border-radius: 32px;
+  border: 1px solid var(--outline);
+}
+.library-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font-size: 13px;
+  margin-top: 8px;
+}
+.library-link:hover { color: var(--ink); }
+.lookup-method, .replacement-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 18px;
+}
+.lookup-method { padding: 4px; border-radius: 30px; background: var(--surface); }
+.lookup-method button, .replacement-grid button {
+  border-radius: 24px;
+  min-height: 42px;
+  font-size: 14px;
+  font-weight: 600;
+  transition: background .18s, color .18s;
+}
+.lookup-method button[aria-pressed=true] { background: var(--ink); color: var(--paper); }
+.replacement-grid button { border: 1px solid var(--outline); padding: 8px; }
+#booking-history .lookup summary {
+  margin: 16px 0 0;
+  padding: 13px 16px;
+  border: 1px solid var(--outline);
+  border-radius: 18px;
+  font-size: 14px;
+}
+.library-count { font-size: 13px; margin-left: 8px; color: var(--muted); }
+.library-row, .booking-summary {
+  position: relative;
+  display: grid;
+  gap: 5px;
+  margin-top: 8px;
+  width: 100%;
+  padding: 16px 32px 16px 16px;
+  border-radius: 18px;
+  background: var(--surface);
+  text-align: left;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.library-row strong { font-weight: 600; }
+.library-row span, .library-row small { color: var(--muted); font-size: 13px; }
+.library-row::after {
+  content: "";
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  right: 17px;
+  top: calc(50% - 4px);
+  border: solid var(--muted);
+  border-width: 1px 1px 0 0;
+  transform: rotate(45deg);
+}
+.library-row:hover, .library-secondary:hover, .replacement-grid button:hover { background: var(--outline); }
+#booking-history .booking-summary { padding-right: 16px; margin-bottom: 18px; }
+#booking-history .booking-summary :is(h3, p) { margin: 0; }
+#booking-history .library-groups details { border-block: 1px solid var(--line); margin-top: 20px; }
+#booking-history .library-groups summary { margin: 0; padding-block: 16px; }
+.library-groups details[open] { padding-bottom: 12px; }
+.forget-bookings { margin-top: 16px; }
+@media (max-width: 360px) {
+  #booking-history { padding: 18px 16px; }
+  .replacement-grid button { font-size: 13px; }
+}

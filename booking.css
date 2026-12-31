@@ -640,8 +640,8 @@
 #checkout .summary-item { display: grid; gap: 5px; padding: 16px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
 #checkout .summary-item small { margin: 0; font-size: 13px; }
 #checkout .summary-item a { color: var(--ink); text-underline-offset: 3px; padding: 6px 0; }
-#checkout label, #checkout .policy { display: block; margin-top: 18px; font-size: 14px; }
-#checkout input:not([type=checkbox]), #checkout textarea {
+#checkout label, #checkout .policy, #booking-history label { display: block; margin-top: 18px; font-size: 14px; }
+:is(#checkout, #booking-history) input:not([type=checkbox]), #checkout textarea {
   display: block;
   width: 100%;
   margin-top: 7px;
@@ -661,13 +661,13 @@
 #checkout .solid { margin-top: 22px; }
 #checkout .secondary { text-decoration: underline; text-underline-offset: 3px; }
 @media (prefers-reduced-motion: no-preference) {
-  #checkout .working { animation: checkout-pulse 1.2s ease-in-out infinite alternate; }
+  :is(#checkout, #booking-history) .working { animation: checkout-pulse 1.2s ease-in-out infinite alternate; }
   @keyframes checkout-pulse { to { opacity: .45; } }
 }
 
 /* Phone entry and country search share the form's native tab order. */
 .phone-line { display: grid; grid-template-columns: auto minmax(0,1fr); align-items: stretch; margin-top: 7px; gap: 8px; }
-#checkout .phone-line input:not([type=checkbox]) { margin: 0; min-width: 0; }
+:is(#checkout, #booking-history) .phone-line input:not([type=checkbox]) { margin: 0; min-width: 0; }
 .dial {
   display: flex;
   align-items: center;
@@ -687,16 +687,16 @@
   transform: translateY(-2px) rotate(45deg);
 }
 .dial[aria-expanded=true]::after { transform: translateY(2px) rotate(225deg); }
-#country-menu {
+.country-menu {
   margin-top: 8px;
   border: 1px solid var(--outline);
   padding: 10px;
   border-radius: 18px;
   animation: popup .18s ease both;
 }
-#checkout #country-menu input { margin: 0; color: var(--ink); }
-#country-list { max-height: min(194px, 28dvh); margin-top: 6px; overflow-y: auto; overscroll-behavior: contain; }
-#country-list [role=option] {
+:is(#checkout, #booking-history) .country-menu input:not([type=checkbox]) { margin: 0; color: var(--ink); }
+.country-list { max-height: min(194px, 28dvh); margin-top: 6px; overflow-y: auto; overscroll-behavior: contain; }
+.country-list [role=option] {
   display: flex;
   justify-content: space-between;
   gap: 12px;
@@ -708,8 +708,8 @@
   padding: 8px 10px;
   cursor: pointer;
 }
-#country-list [role=option]:is([aria-selected=true], :hover) { background: var(--surface); }
-#country-list span { flex: none; color: var(--muted); }
+.country-list [role=option]:is([aria-selected=true], :hover) { background: var(--surface); }
+.country-list span { flex: none; color: var(--muted); }
 
 /* Private booking links */
 #home > header .appearance { margin-left: auto; }

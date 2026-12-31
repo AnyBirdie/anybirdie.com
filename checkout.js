@@ -289,7 +289,7 @@ const bookingCheckout = (() => {
     const atVenue = checkout.payment_status === "pay_at_venue";
     screen(atVenue ? "Booking confirmed — payment at venue" : "Booking confirmed",
       labels[flow.venue] + " · " + priceLabel({ currency: checkout.currency, price_minor: checkout.total_minor }));
-    add("p", "Keep your private link safe. You’ll need it to view or manage your booking.");
+    add("p", "Keep your private link safe. Open it in HyperScheduling to add the booking to your IAM account or set a four-digit PIN. Use the same PIN on each booking to find them together in My Bookings.");
     const bookings = [...(checkout.bookings || [])];
     let saved = 0, linked = 0;
     for (const line of flow.lines) {

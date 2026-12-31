@@ -1,7 +1,7 @@
 "use strict";
 
 // Country data and number parsing are bundled locally, including in the HTML export.
-function phoneField(form, flow, saveDraft) {
+function phoneField(form, flow, saveDraft, lookup = false) {
   const phone = window.libphonenumber;
   const names = new Intl.DisplayNames(["en"], { type: "region" });
   const simplify = text => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
@@ -26,9 +26,20 @@ function phoneField(form, flow, saveDraft) {
   const menu = field.querySelector("#country-menu");
   const search = field.querySelector("input[type=search]");
   const list = field.querySelector("#country-list");
-  let country = countries.find(item => item.iso === (flow.phoneCountry || "SG"));
+  if (lookup) {
+    const label = field.querySelector("label");
+    label.textContent = "Phone";
+    label.htmlFor = number.id = "lookup-phone";
+    number.required = true;
+    number.autocomplete = "off";
+    dial.setAttribute("aria-controls", menu.id = "lookup-country-menu");
+    search.setAttribute("aria-controls", list.id = "lookup-country-list");
+  }
+  menu.className = "country-menu";
+  list.className = "country-list";
+  let country = countries.find(item => item.iso === (flow?.phoneCountry || "SG"));
   let matches, active;
-  number.value = flow.customer.phone || "";
+  number.value = flow?.customer.phone || "";
 
   function parse() {
     return phone.parsePhoneNumberFromString(number.value.trim(), { defaultCountry: country.iso, extract: false });
@@ -52,11 +63,12 @@ function phoneField(form, flow, saveDraft) {
     }
     dial.textContent = country.code;
     dial.setAttribute("aria-label", "Country code, " + country.name + " " + country.code);
-    number.setCustomValidity(international() === null ? "Enter a phone number with its country code or leave it blank." : "");
+    number.setCustomValidity(international() === null ? (lookup ? "Enter a valid phone number." : "Enter a phone number with its country code or leave it blank.") : "");
   }
 
   function remember() {
     update();
+    if (lookup) return;
     flow.phoneCountry = country.iso;
     flow.customer.phone = international() ?? number.value;
     saveDraft();
@@ -98,7 +110,7 @@ function phoneField(form, flow, saveDraft) {
     const fragment = document.createDocumentFragment();
     for (const item of matches) {
       const option = document.createElement("div");
-      option.id = "dial-" + item.iso;
+      option.id = (lookup ? "lookup-dial-" : "dial-") + item.iso;
       option.setAttribute("role", "option");
       option.textContent = item.name;
       const code = document.createElement("span");

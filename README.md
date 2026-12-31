@@ -46,7 +46,13 @@ The optional phone field defaults to Singapore (+65). Search the country selecto
 
 Submitting checkout saves the entered name, email, phone, country selection and personal notes in local storage for the next booking on this browser. Anyone using the same browser profile can see those details. **Clear saved details** on the review form removes them. Suite setup notes are generated for the current sessions. Voucher codes and policy acceptance do not carry over to the next booking.
 
-After confirmation, each session displays its private HyperScheduling management URL and a copy button. **My Bookings** saves those links and session summaries in local storage on this browser and site origin. Anyone using that browser profile can open them. Customer contact details, notes and checkout tokens are excluded from the saved list. Removing a link from the browser leaves the actual booking unchanged. Use the HyperScheduling link for the current status or to manage a booking.
+After confirmation, each session has a private HyperScheduling link and a copy button. Open the original link to add a session to IAM or set a four-digit PIN. Keep a copy for PIN resets. Set the same PIN on each booking you want to retrieve together, including older bookings.
+
+[My Bookings](https://anybirdie.github.io/anybirdie.com/#my-bookings) finds bookings by email or international phone and PIN. Original confirmation links remain available here until a successful import replaces the saved list. A failed search preserves the previous list. The lookup form never writes the PIN, contact or lookup token to storage. The checkout autofill settings above are separate.
+
+The 30-day SDK cache contains private booking access. Anyone with access to the browser profile can manage saved sessions. **Forget saved bookings** removes the list and local links without changing bookings. AnyBirdie currently has no account session. When adding website sign-out, dispatch `window.dispatchEvent(new Event("anybirdie:signout"))` to clear this library and stop outstanding requests.
+
+The public channel in `booking-config.js` needs **Allow customer booking management** enabled and the exact origin `https://anybirdie.github.io` registered, plus each preview origin. See [HyperScheduling customer management](https://hyperscheduling.com/customer-booking-management.md). The self-hosted customer subset in `assets/vendor/hyperscheduling-bookings.js` combines the 3.3.0 public SDK and its adjacent cache module for classic scripts and offline export. It accepts an explicit retry key, checks pagination before committing, and preserves the import timestamp on individual updates. Changes use the booking’s own token, current version, permissions and server-supplied replacement times.
 
 ### Recovery
 
@@ -57,7 +63,7 @@ Both return and cancellation go to [the confirmation page](https://anybirdie.git
 ### Tests
 
 - Run `node --test tests/booking.test.cjs` on Node 22+ for offline API tests.
-- With Playwright and Chrome installed, run `node --test tests/booking-browser.cjs tests/shop-browser.cjs`. Set `WEBKIT=1` to run with Playwright WebKit. The suites intercept all network traffic, including the callback and provider page. They never book live capacity or transmit enquiries.
+- With Playwright and Chrome installed, run `node --test tests/booking-browser.cjs tests/library-browser.cjs tests/shop-browser.cjs`. Set `WEBKIT=1` to run with Playwright WebKit. The suites intercept all network traffic, including booking lookups, booking changes, the callback and provider page. They never book live capacity or transmit enquiries.
 - The previous inventory prototype in `backend/` is independent of the public website. No sample inventory is used if the public service fails.
 
 ## Preview and export
