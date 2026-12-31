@@ -154,13 +154,15 @@ class BookingAPI {
     const outlet = this.config.outlets[venue];
     const suite = outlet.services.find(item => item.bay === "suite");
     const query = this.query(date);
-    const groups = await Promise.all([1, 2, "suite"].map(async bay => {
+    const groups = await Promise.allSettled([1, 2, "suite"].map(async bay => {
       const path = bay === "suite" ? "/services/" + suite.id + "/blocks"
         : "/resources/" + outlet.bays[bay] + "/availability";
       const data = await this.request(path + query, { signal });
       return this.options(data, date, outlet, service => service.bay === bay);
     }));
-    return groups.flat().sort((a, b) => a.start_time.localeCompare(b.start_time));
+    const failure = groups.find(group => group.status === "rejected");
+    if (failure) throw failure.reason;
+    return groups.flatMap(group => group.value).sort((a, b) => a.start_time.localeCompare(b.start_time));
   }
 
   async search(venue, date, others, signal, serviceId, minutes) {

@@ -6,6 +6,7 @@ const { chromium, webkit } = require("playwright");
 const config = require("../booking-config.js");
 const root = new URL("../", config.checkout.return_url).href;
 const today = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
+const dayAfter = offset => new Date(Date.parse(today) + offset * 86400000).toISOString().slice(0, 10);
 const outlet = config.outlets.kitchener;
 const slot = time => '.row[data-key="' + today + "/" + time + '"]';
 const later = () => new Date(Date.now() + 300000).toISOString();
@@ -41,7 +42,8 @@ async function fixture(t, scenario = {}) {
     const endpoint = url.pathname.slice(new URL(config.baseUrl).pathname.length);
     const method = request.method(), headers = request.headers();
     const body = request.postDataJSON();
-    calls.push({ endpoint, body, method, key: headers["idempotency-key"] });
+    const date = body?.date || url.searchParams.get("date");
+    calls.push({ endpoint, date, body, method, key: headers["idempotency-key"] });
     if (method !== "GET" && !headers["idempotency-key"]) errors.push("Missing request key");
     if (endpoint.startsWith("/checkouts/") && headers.authorization !== "Bearer mock-private") errors.push("Missing bearer");
     if (endpoint === "/checkouts" && headers.authorization) errors.push("Unexpected bearer");
@@ -81,15 +83,19 @@ async function fixture(t, scenario = {}) {
     }
     if (scenario.delay && endpoint.includes(outlet.bays[1])) await scenario.delay;
     if (scenario.failBay && endpoint.includes(outlet.bays[1])) return reject("FORBIDDEN", "Try this date again.");
-    const date = body?.date || url.searchParams.get("date");
-    const services = outlet.services.filter(s => body ? body.filters.service_ids.includes(s.id) :
-      endpoint.includes(s.id) || endpoint.includes(outlet.bays[s.bay]));
+    if (method === "GET" && endpoint.endsWith("/blocks")) {
+      if (scenario.waitForDay) await scenario.waitForDay(date);
+      if (date === scenario.failedDay) return reject("FORBIDDEN", "Couldn’t check this date.");
+    }
+    const location = scenario.katong ? config.outlets.katong : outlet;
+    const services = location.services.filter(s => body ? body.filters.service_ids.includes(s.id) :
+      endpoint.includes(s.id) || endpoint.includes(location.bays[s.bay]));
     const availability = services.map(service => {
       const suite = service.bay === "suite", range = service.mode === "range";
       const min = suite ? 180 : range ? 30 : 60;
       const minutes = body?.duration_minutes || Number(url.searchParams.get("duration_minutes")) || min;
-      const ids = suite ? Object.values(outlet.bays) : [outlet.bays[service.bay]];
-      const slots = Array.from({ length: 16 }, (_, i) => {
+      const ids = suite ? Object.values(location.bays) : [location.bays[service.bay]];
+      const slots = Array.from({ length: scenario.slotsPerDay ?? 16 }, (_, i) => {
         const start = Date.parse(date + "T04:00:00Z") + i * 1800000;
         return { start: new Date(start).toISOString(), end: new Date(start + minutes * 60000).toISOString(),
           price_minor: minutes === min ? 5000 : 8350, currency: "SGD", remaining: 1, maximum_duration_minutes: min + 60 };
@@ -106,12 +112,14 @@ async function fixture(t, scenario = {}) {
   });
   const click = selector => page.click(selector);
   const button = name => page.getByRole("button", { name, exact: true }).click();
-  const open = async () => {
+  const open = async (day = today) => {
     await page.goto(root);
     await click("#intro");
     await click(".booking");
-    await click("[data-venue=kitchener]");
-    await click('[data-day="' + today + '"]');
+    await click(scenario.katong ? "[data-venue=katong]" : "[data-venue=kitchener]");
+    await page.waitForSelector("#month-label");
+    if (day.slice(0, 7) !== today.slice(0, 7)) await click("#next-month");
+    await click('[data-day="' + day + '"]');
     await click("#submit-day");
   };
   const select = async (time = "12:00", bay = 1, mode = "course") => {
@@ -413,7 +421,9 @@ test("private links can be copied, reopened from browser storage and removed loc
   assert.equal(await page.evaluate(() => window.copied), url);
   await button("Done");
   const storageState = await page.context().storageState();
-  assert.doesNotMatch(JSON.stringify(storageState), /mock-private|test@example.invalid|Test Person|6580000000|mock-quote/);
+  assert.doesNotMatch(JSON.stringify(storageState), /mock-private|mock-quote/);
+  const links = storageState.origins[0].localStorage.filter(entry => entry.name.includes("booking-link"));
+  assert.doesNotMatch(JSON.stringify(links), /test@example.invalid|Test Person|6580000000/);
   const returning = await fixture(t, { mobile: true, storageState });
   await returning.page.goto(root);
   await returning.click("#intro");
@@ -448,4 +458,112 @@ test("blocked storage and clipboard leave the private URL available for manual c
   await button("Copy link");
   await page.getByText(/Link selected/).waitFor();
   assert.equal(await page.evaluate(() => getSelection().toString()), "https://example.invalid/manage/0");
+});
+
+test("the putt waits for the selected day first, then both neighbours, and opens on the selected date", async t => {
+  const [previous, selected, next] = [1, 2, 3].map(dayAfter);
+  const first = Promise.withResolvers(), last = Promise.withResolvers();
+  const neighboursStarted = Promise.withResolvers();
+  const { page, calls, open, click } = await fixture(t, {
+    slotsPerDay: 1,
+    waitForDay(day) {
+      if (day === selected) return first.promise;
+      if (day === next) { neighboursStarted.resolve(); return last.promise; }
+    }
+  });
+  await open(selected);
+  await page.waitForSelector(".loading-back");
+  assert.deepEqual([...new Set(calls.map(call => call.date))], [selected]);
+  first.resolve();
+  await neighboursStarted.promise;
+  await page.waitForTimeout(250);
+  assert.equal(await page.isVisible("#schedule"), false);
+  assert.equal(await page.isVisible(".loading-back"), true);
+  last.resolve();
+  await page.waitForSelector("#schedule");
+  const snapshot = await page.locator("#timeline").evaluate(el => ({
+    days: Array.from(el.children, s => s.dataset.date),
+    ready: el.querySelectorAll("section[data-ready]").length,
+    top: el.children[1].offsetTop - el.scrollTop, text: el.textContent
+  }));
+  assert.deepEqual(snapshot.days, [previous, selected, next]);
+  assert.equal(snapshot.ready, 3);
+  assert.ok(Math.abs(snapshot.top) < 2);
+  assert.doesNotMatch(snapshot.text, /loading/i);
+  assert.equal(calls.length, 9);
+  const anchored = day => page.waitForFunction(expected => {
+    const timeline = document.querySelector("#timeline");
+    return Array.from(timeline.children).some(section => section.dataset.date === expected &&
+      Math.abs(section.offsetTop - timeline.scrollTop) < 2);
+  }, day);
+  await click("#prev-day");
+  await anchored(previous);
+  await click("#next-day");
+  await anchored(selected);
+  await click("#next-day");
+  await anchored(next);
+  for (const day of snapshot.days) assert.equal(calls.filter(call => call.date === day).length, 3);
+});
+
+test("today skips the past and a failed neighbour can be retried independently", async t => {
+  const scenario = { failedDay: dayAfter(1) };
+  const { page, calls, open, click } = await fixture(t, scenario);
+  await open();
+  await page.waitForSelector(slot("12:00"));
+  assert.equal(await page.isDisabled("#prev-day"), true);
+  assert.equal(calls.filter(call => call.date < today).length, 0);
+  assert.equal(await page.locator("#timeline .notice").count(), 1);
+  scenario.failedDay = null;
+  await click("#timeline .notice button");
+  await page.waitForSelector("#timeline section:nth-child(2)[data-ready]");
+  assert.equal(calls.filter(call => call.date === today).length, 3);
+});
+
+test("Bay 2 has a standalone description at both outlets and Range only at Kitchener", async t => {
+  for (const katong of [false, true]) {
+    const { page, open, click, button } = await fixture(t, { katong });
+    await open();
+    await click(slot("12:00"));
+    await button("About Bay 2");
+    const copy = await page.innerText("#about-2");
+    assert.match(copy, /simulator/);
+    assert.doesNotMatch(copy, /opposite|other end|other side|Bay 1/i);
+    assert.equal(copy.includes("range"), !katong);
+  }
+});
+
+test("submitted details return in a new browser session without old Suite notes or consent", async t => {
+  const { page, open, click, review, button } = await fixture(t);
+  await open();
+  await click(slot("12:00"));
+  await click('[data-bay="suite"]');
+  await button("Movie");
+  await click(".save-suite:enabled");
+  await review();
+  await click(".dial");
+  await page.fill("#country-menu input", "Malaysia");
+  await page.press("#country-menu input", "Enter");
+  await page.fill("#phone-number", "012 345 6789");
+  const notes = page.locator("[name=notes]");
+  assert.match(await notes.inputValue(), /Suite · Movie/);
+  await notes.fill(await notes.inputValue() + "\nPlease call on arrival.");
+  await button("Confirm booking");
+  await page.getByText(/Booking confirmed/).waitFor();
+  await button("Done");
+  const storageState = await page.context().storageState();
+  const returning = await fixture(t, { storageState, mobile: true });
+  await returning.open();
+  await returning.select();
+  await returning.click("#review");
+  await returning.click("#picker .quote-sessions");
+  const form = returning.page.locator("#checkout .customer");
+  assert.equal(await form.locator("[name=name]").inputValue(), "Test Person");
+  assert.equal(await form.locator("[name=email]").inputValue(), "test@example.invalid");
+  assert.equal(await form.locator(".dial").innerText(), "+60");
+  assert.equal(await form.locator("[name=phone]").inputValue(), "123456789");
+  assert.equal(await form.locator("[name=notes]").inputValue(), "Please call on arrival.");
+  assert.equal(await form.locator("[type=checkbox]").isChecked(), false);
+  await returning.button("Clear saved details");
+  assert.equal(await form.locator("[name=email]").inputValue(), "");
+  assert.equal(await returning.page.evaluate(() => localStorage.getItem("anybirdie.customer.v1")), null);
 });

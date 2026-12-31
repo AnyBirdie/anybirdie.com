@@ -24,7 +24,6 @@ const games = { course: "Course Game", range: "Range" };
 const outlets = new Map();
 let selections, inventory;
 const results = new Map();
-const dayLoads = new Map();
 
 let venue;
 let date;
@@ -210,6 +209,24 @@ async function loadDay(location, day, signal) {
   return [...byStart.values()];
 }
 
+// The requested date is essential. A neighbouring day can fail independently
+// and show its own retry without discarding the requested day's times.
+async function adjacentDay(location, day, signal) {
+  try {
+    return { day, slots: await loadDay(location, day, signal) };
+  } catch (error) {
+    return { day, error };
+  }
+}
+
+async function loadSchedule(location, day, signal) {
+  const slots = await loadDay(location, day, signal);
+  signal.throwIfAborted();
+  const days = [{ day, slots }, adjacentDay(location, moveDay(day, 1), signal)];
+  if (day > today()) days.unshift(adjacentDay(location, moveDay(day, -1), signal));
+  return Promise.all(days);
+}
+
 function cancelRequest() {
   changeId++;
   clearTimeout(mapTimer);
@@ -245,9 +262,9 @@ async function loadingPutt(result, signal) {
   paint(0);
   message.textContent = "Checking session times…";
   if (!reduced.matches) frame = requestAnimationFrame(approach);
-  const slots = await result;
+  const days = await result;
   cancelAnimationFrame(frame);
-  if (signal.aborted || !slots || reduced.matches) return slots;
+  if (signal.aborted || !days || reduced.matches) return days;
 
   const finish = performance.now();
   const duration = 310 + 340 * (1 - progress);
@@ -262,7 +279,7 @@ async function loadingPutt(result, signal) {
     }
     requestAnimationFrame(roll);
   });
-  return slots;
+  return days;
 }
 
 async function submitDay(push = true) {
@@ -274,7 +291,7 @@ async function submitDay(push = true) {
   page = "loading";
   get(".discover").inert = get("footer").inert = true;
   let problem;
-  const result = loadDay(venue, date, signal).catch(error => { problem = error.message; return null; });
+  const result = loadSchedule(venue, date, signal).catch(error => { problem = error.message; return null; });
   if (!calendar.hidden) {
     calendar.inert = true;
     await fadeView(calendar, 1, 0, 220);
@@ -285,9 +302,9 @@ async function submitDay(push = true) {
   get(".loader-art").removeAttribute("hidden");
   fadeView(loading, 0, 1, 250);
   get(".loading-back").focus({ preventScroll: true });
-  const slots = await loadingPutt(result, signal);
+  const days = await loadingPutt(result, signal);
   if (id !== changeId) return;
-  if (!slots) {
+  if (!days) {
     request.abort();
     get(".loader-art").setAttribute("hidden", "");
     get("#load-message").textContent = problem || "We couldn’t load session times. Please try again.";
@@ -299,19 +316,12 @@ async function submitDay(push = true) {
   if (id !== changeId) return;
   request.abort();
   if (push) remember("times");
-  presentSchedule(slots);
+  presentSchedule(days);
 }
 
 get("#submit-day").onclick = get("#retry-day").onclick = () => submitDay();
 get(".loading-back").onclick = () => openCalendar(venue, date);
 
-
-function daySection(day) {
-  const section = document.createElement("section");
-  section.dataset.date = day;
-  section.innerHTML = `<h3>${dayTitle(day)} <span>Loading…</span></h3>`;
-  return section;
-}
 
 let tipButton;
 function hideBayTip() {
@@ -387,27 +397,16 @@ function refreshRows() {
   for (const row of timeline.querySelectorAll(".row")) renderSlot(row);
 }
 
-function storeDay(day, slots) {
+function daySection({ day, slots, error }) {
+  const section = document.createElement("section");
+  section.dataset.date = day;
+  if (error) {
+    section.innerHTML = `<h3>${dayTitle(day)}</h3><div class="notice"><button>Retry</button></div>`;
+    section.querySelector(".notice").prepend(error.message + " ");
+    section.querySelector("button").onclick = () => addDay(day, false, section);
+    return section;
+  }
   for (const slot of slots) inventory.set(keyFor(day, slot.start), slot);
-  return slots;
-}
-
-function ensureDay(day) {
-  if (dayLoads.has(day)) return dayLoads.get(day);
-  const { signal } = request;
-  const pending = loadDay(venue, day, signal).then(slots => {
-    if (!signal.aborted) return storeDay(day, slots);
-  }).catch(error => {
-    if (!signal.aborted) dayLoads.delete(day);
-    throw error;
-  });
-  dayLoads.set(day, pending);
-  return pending;
-}
-
-function drawDay(section, slots) {
-  const day = section.dataset.date;
-  section.replaceChildren();
   const heading = document.createElement("h3");
   const count = slots.length ? slots.length + (slots.length === 1 ? " time" : " times") : "No times left";
   heading.innerHTML = `${dayTitle(day)} <span>${count}</span>`;
@@ -425,50 +424,33 @@ function drawDay(section, slots) {
     renderSlot(row);
     section.append(item);
   }
+  return section;
 }
 
-async function addDay(day, first = false, section = null) {
+// Keep one request per date in this timetable. Never insert a placeholder
+// above what the customer is reading while an additional day is in flight.
+function addDay(day, first = false, retry = null) {
   if (day < today()) return;
-  if (!section && results.has(day)) return results.get(day);
-  const prev = first ? timeline.firstElementChild : null;
-  const before = prev?.offsetTop;
-  section ||= daySection(day);
-  if (!section.isConnected) {
-    if (first) timeline.prepend(section);
-    else timeline.append(section);
+  if (!retry && results.has(day)) return results.get(day);
+  if (retry) {
+    const button = retry.querySelector("button");
+    button.disabled = true;
+    button.textContent = "Checking…";
   }
-  if (prev) timeline.scrollTop += prev.offsetTop - before;
   const { signal } = request;
-  const pending = ensureDay(day).then(slots => {
+  const pending = adjacentDay(venue, day, signal).then(data => {
     if (signal.aborted) return;
-    // Inserting the previous day's rows should never move the day being read.
-    const anchor = section.nextElementSibling;
+    const anchor = first ? timeline.firstElementChild : retry?.nextElementSibling;
     const top = anchor?.offsetTop;
     const keepPosition = anchor && top <= timeline.scrollTop + 1;
-    drawDay(section, slots);
+    const section = daySection(data);
+    if (retry) retry.replaceWith(section);
+    else if (first) timeline.prepend(section);
+    else timeline.append(section);
     if (keepPosition) timeline.scrollTop += anchor.offsetTop - top;
-  }).catch(error => {
-    if (signal.aborted) return;
-    section.innerHTML = `<h3>${dayTitle(day)}</h3><div class="notice">Couldn’t load this date. <button>Retry</button></div>`;
-    section.querySelector(".notice").firstChild.textContent = error.message + " ";
-    section.querySelector("button").onclick = () => addDay(day, false, section);
   });
   results.set(day, pending);
   return pending;
-}
-
-// Short days flow into the next date. Fill past the viewport before prepending
-// earlier dates so the scroll position can stay anchored on the requested day.
-async function fillAhead(section) {
-  if (!request) return;
-  const { signal } = request;
-  let remaining = 2;
-  while (remaining-- && !signal.aborted && section.isConnected && timeline.clientHeight &&
-         timeline.scrollHeight - section.offsetTop < timeline.clientHeight + 120) {
-    const last = timeline.lastElementChild;
-    await addDay(moveDay(last.dataset.date, 1));
-    if (last === timeline.lastElementChild || !timeline.lastElementChild.hasAttribute("data-ready")) break;
-  }
 }
 
 function trackDay() {
@@ -479,17 +461,9 @@ function trackDay() {
   if (!current) return;
   focusedDay = current.dataset.date;
   get("#prev-day").disabled = focusedDay <= today();
-  if (current === sections[0] && current.hasAttribute("data-ready") &&
-      timeline.scrollTop < 120 && timeline.scrollHeight > timeline.clientHeight) {
-    addDay(moveDay(sections[0].dataset.date, -1), true);
-  }
-  if (timeline.scrollHeight > timeline.clientHeight && timeline.scrollHeight - timeline.scrollTop - timeline.clientHeight < 150) {
-    const last = sections.at(-1);
-    if (!last.hasAttribute("data-ready")) return;
-    addDay(moveDay(last.dataset.date, 1)).then(() => {
-      if (last.isConnected && last !== timeline.lastElementChild && timeline.lastElementChild.querySelector(".row")) trackDay();
-    });
-  }
+  if (!current.hasAttribute("data-ready")) return;
+  if (current === sections[0]) addDay(moveDay(focusedDay, -1), true);
+  if (current === sections.at(-1)) addDay(moveDay(focusedDay, 1));
 }
 
 async function jumpToDay(offset) {
@@ -500,14 +474,6 @@ async function jumpToDay(offset) {
   if (request !== active) return;
   const section = timeline.querySelector(`[data-date="${target}"]`);
   if (!section || page !== "times") return;
-  await fillAhead(section);
-  if (!section.isConnected || page !== "times") return;
-  if (timeline.scrollHeight <= timeline.clientHeight) {
-    focusedDay = target;
-    get("#prev-day").disabled = target <= today();
-    timeline.querySelector("[aria-current]")?.removeAttribute("aria-current");
-    section.querySelector("h3").setAttribute("aria-current", "date");
-  }
   timeline.scrollTo({ top: section.offsetTop, behavior: reduced.matches ? "instant" : "smooth" });
 }
 
@@ -532,9 +498,9 @@ async function switchOutlet(nextVenue) {
   setSwitching(true);
   get("#time-zone").textContent = "Checking " + labels[nextVenue] + "…";
   let problem;
-  const slots = await loadDay(nextVenue, day, signal).catch(error => { problem = error.message; return null; });
+  const days = await loadSchedule(nextVenue, day, signal).catch(error => { problem = error.message; return null; });
   if (signal.aborted) return;
-  if (!slots) {
+  if (!days) {
     setSwitching(false);
     get("#time-zone").textContent = problem + " Select " + labels[nextVenue] + " to retry.";
     return;
@@ -545,7 +511,7 @@ async function switchOutlet(nextVenue) {
   activateOutlet(nextVenue);
   date = day;
   history.replaceState({ booking: "times", venue, date }, "");
-  presentSchedule(slots, true);
+  presentSchedule(days, true);
 }
 
 outletToggle.onclick = () => showOutlets(outletOptions.hidden);
@@ -567,12 +533,11 @@ document.addEventListener("focusin", closePopups);
 window.addEventListener("resize", hideBayTip);
 new ResizeObserver(trackDay).observe(timeline);
 
-function presentSchedule(slots, switched = false) {
+function presentSchedule(days, switched = false) {
   page = "times";
   request = new AbortController();
   results.clear();
   inventory.clear();
-  dayLoads.clear();
   focusedDay = date;
   home.classList.add("show-times");
   schedule.hidden = false;
@@ -580,19 +545,17 @@ function presentSchedule(slots, switched = false) {
   outletToggle.setAttribute("aria-label", labels[venue] + ", change outlet");
   for (const item of outletOptions.children) item.setAttribute("aria-pressed", item.dataset.outlet === venue);
   get("#time-zone").textContent = "Singapore time · SGT";
-  const section = daySection(date);
-  timeline.replaceChildren(section);
-  dayLoads.set(date, Promise.resolve(storeDay(date, slots)));
-  drawDay(section, slots);
-  results.set(date, Promise.resolve());
-  timeline.scrollTop = 0;
+  const sections = days.map(data => {
+    results.set(data.day, Promise.resolve());
+    return daySection(data);
+  });
+  timeline.replaceChildren(...sections);
   renderSelections();
+  timeline.scrollTop = sections.find(section => section.dataset.date === date).offsetTop;
   get("#prev-day").disabled = date <= today();
-  fillAhead(section).then(() => { if (section.isConnected) trackDay(); });
   fadeView(switched ? timeline : schedule, 0, 1, switched ? 230 : 420);
   (switched ? outletToggle : get("#change-day")).focus({ preventScroll: true });
 }
-
 
 function selectionList() {
   const area = document.createElement("div");
@@ -662,7 +625,7 @@ function review() {
 
 const spaceIntros = {
   1: ["Bay 1", "Your own simulator", "Play a virtual course on your own simulator. Take a seat on the sofa between shots. Bay 2 can be booked separately."],
-  2: ["Bay 2", "The other end of the clubhouse", "Face the opposite screen with your own hitting area and sofa. Bay 1 stays open to other golfers."],
+  2: ["Bay 2", "Your own simulator", "Play a virtual course in your own hitting area and relax on the sofa between shots."],
   suite: ["Suite", "Both bays, all yours", "Enjoy the whole clubhouse in private. Play golf, sing karaoke, screen a movie, give a presentation or watch F1 together."]
 };
 
@@ -686,7 +649,7 @@ function spaceOption(id, summary) {
   option.querySelector("small").textContent = summary;
   if (id === 2 && bookingConfig.outlets[venue].services.some(service => service.bay === id && service.mode === "range")) {
     option.querySelector(".space-intro p").textContent =
-      "Face the opposite screen with your own hitting area and sofa. Choose a course or a range session while Bay 1 stays open to other golfers.";
+      "Play a virtual course or practise on the range. You’ll have your own hitting area and a sofa for breaks between shots.";
   }
   const info = option.querySelector(".space-info");
   const tip = option.querySelector(".space-intro");

@@ -321,6 +321,9 @@
 #timeline:focus-visible { outline-offset: -3px; }
 #timeline { position: relative; }
 #timeline section { padding-bottom: 6px; }
+/* Let even a short final day scroll to the top. The space disappears as soon
+   as the next day is appended, so there are no gaps between dates. */
+#timeline section:last-child { min-height: 100%; }
 #timeline h3 {
   display: flex;
   align-items: center;
@@ -632,6 +635,7 @@
 #checkout .voucher form { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; margin-top: 10px; }
 #checkout .voucher input:not([type=checkbox]) { flex: 1 1 120px; min-width: 0; margin: 0; }
 #checkout .voucher button { white-space: nowrap; flex: none; min-height: 44px; padding-inline: 3px; text-decoration: underline; text-underline-offset: 3px; }
+#checkout .clear-details { margin-top: 12px; min-height: 32px; color: var(--muted); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
 #checkout .summary-head { margin-top: 14px; }
 #checkout .summary-item { display: grid; gap: 5px; padding: 16px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
 #checkout .summary-item small { margin: 0; font-size: 13px; }

@@ -30,7 +30,9 @@ The walkthrough adapts the supplied simulator demo. It loads as the section appr
 
 [HyperScheduling 3.1](https://hyperscheduling.com/public-api-docs.md) supplies availability, prices, policies and checkout. `booking-config.js` lists the public channel, resources, published services and both registered callback URLs. The site loads without catalog access. Place IDs are unused. Both outlets offer Course on both bays and a Suite. Only Kitchener Bay 2 has a published Range service.
 
-The date picker and outlet cards are local. Each requested day loads both bay resources and the Suite service in parallel. The picker checks proposed items through availability search and retrieves the exact price for the selected duration. Applying or removing a voucher code refreshes the quote and requires fresh agreement to the policies. Account-bound benefits require a verified HyperScheduling session. The public form supports directly redeemable codes.
+The date picker and outlet cards are local. Each requested day loads both bay resources and the Suite service in parallel. The selected date loads first, followed by the next date and the previous date when it is bookable. The putting animation runs until those requests finish. The timetable opens on the selected date. Failed neighbouring dates have their own retry controls.
+
+The picker checks proposed items through availability search and retrieves the exact price for the selected duration. Applying or removing a voucher code refreshes the quote and requires fresh agreement to the policies. Account-bound benefits require a verified HyperScheduling session. The public form supports directly redeemable codes.
 
 After quote review, `POST /checkouts` sends the customer details, policy acceptance and registered callbacks together. Only a confirmed response reserves sessions. Services without an online payment requirement can confirm immediately at the quoted price. A payment-at-venue confirmation leaves the balance outstanding. Online payment failures never switch the cart to payment at the venue.
 
@@ -39,6 +41,8 @@ Pending checkout reserves no resources, class seats or voucher value. HyperSched
 ### Phone entry and My Bookings
 
 The optional phone field defaults to Singapore (+65). Search the country selector by name or calling code. The site uses the local libphonenumber-js 1.13.19 browser bundle in `assets/vendor/libphonenumber-min.js` to parse local and international numbers. The bundle includes its licenses and the standalone export embeds it.
+
+Submitting checkout saves the entered name, email, phone, country selection and personal notes in local storage for the next booking on this browser. Anyone using the same browser profile can see those details. **Clear saved details** on the review form removes them. Suite setup notes are generated for the current sessions. Voucher codes and policy acceptance do not carry over to the next booking.
 
 After confirmation, each session displays its private HyperScheduling management URL and a copy button. **My Bookings** saves those links and session summaries in local storage on this browser and site origin. Anyone using that browser profile can open them. Customer contact details, notes and checkout tokens are excluded from the saved list. Removing a link from the browser leaves the actual booking unchanged. Use the HyperScheduling link for the current status or to manage a booking.
 

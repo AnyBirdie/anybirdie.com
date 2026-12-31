@@ -4,6 +4,26 @@ const bookingCheckout = (() => {
   const dialog = get("#checkout");
   const api = bookingApi;
   let flow, draft, busy = false, pollTimer, expiryTimer;
+  const detailsKey = "anybirdie.customer.v1";
+
+  // Remember only customer-entered fields. Suite setup lines belong to this cart.
+  function enteredDetails(current) {
+    const { name, email, phone, notes = "" } = current.customer;
+    const generated = new Set(current.setupNotes?.split("\n"));
+    const personal = notes.split("\n").filter(line => !generated.has(line.trim())).join("\n").trim();
+    return { name, email, phone, notes: personal, country: current.phoneCountry };
+  }
+
+  function savedDetails() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(detailsKey));
+      if (!saved || !["name", "email", "notes"].every(key => typeof saved[key] === "string")) return null;
+      if (saved.phone && typeof saved.phone !== "string") return null;
+      if (saved.country && !libphonenumber.isSupportedCountry(saved.country)) return null;
+      return saved;
+    } catch { return null; }
+  }
+
   const paymentWarning = "Your time is not reserved while you pay. We’ll check availability again after payment. If your sessions cannot be confirmed, your payment will be refunded.";
   const pollDelays = [1000, 2000, 4000, 8000, 16000];
   const refundStates = {
@@ -49,12 +69,7 @@ const bookingCheckout = (() => {
   function leave(edit = false) {
     const previous = flow;
     if (previous) api.write(null);
-    if (edit && previous?.customer) {
-      draft = { ...previous.customer };
-      if (previous.setupNotes && draft.notes?.startsWith(previous.setupNotes)) {
-        draft.notes = draft.notes.slice(previous.setupNotes.length).trimStart();
-      }
-    }
+    if (edit && previous?.customer) draft = enteredDetails(previous);
     flow = null;
     close();
     if (!previous) return;
@@ -158,6 +173,24 @@ const bookingCheckout = (() => {
       try { api.write(flow); }
       catch (error) { expiry.hidden = false; expiry.textContent = error.message; }
     }
+    if (savedDetails()) {
+      const clear = add("button", "Clear saved details", form, "clear-details");
+      clear.type = "button";
+      clear.onclick = () => {
+        try { localStorage.removeItem(detailsKey); }
+        catch {
+          expiry.hidden = false;
+          expiry.textContent = "Couldn’t clear saved details. Check browser storage.";
+          return;
+        }
+        draft = null;
+        flow.customer = { notes: flow.setupNotes || "" };
+        flow.phoneCountry = "SG";
+        saveDraft();
+        showQuote();
+        dialog.querySelector("[name=name]").focus();
+      };
+    }
     let phone;
     for (const [name, label, type, length] of [
       ["name", "Full name", "text", 120], ["email", "Email", "email", 254],
@@ -217,6 +250,8 @@ const bookingCheckout = (() => {
       if (international) customer.phone = international;
       else delete customer.phone;
       flow.accepted = checks.filter(check => check.checked).map(check => check.value);
+      try { localStorage.setItem(detailsKey, JSON.stringify(enteredDetails(flow))); }
+      catch { /* Checkout can still run using the private tab session. */ }
       run("start");
     };
     action("Back to sessions", () => leave(true));
@@ -453,8 +488,10 @@ const bookingCheckout = (() => {
       if (saved) return recover(saved);
       const setupNotes = lines.filter(line => line.bay === "suite")
         .map(line => localStamp(line.start_time).replace("T", " ") + " Suite · " + line.setup).join("\n");
-      const notes = [setupNotes, draft?.notes].filter(Boolean).join("\n");
-      flow = { venue, lines, setupNotes, customer: { ...draft, notes } };
+      const details = draft || savedDetails();
+      const notes = [setupNotes, details?.notes].filter(Boolean).join("\n");
+      flow = { venue, lines, setupNotes, phoneCountry: details?.country,
+        customer: { name: details?.name, email: details?.email, phone: details?.phone, notes } };
       run("quote");
     } catch (error) {
       screen("Checkout unavailable", error.message);
