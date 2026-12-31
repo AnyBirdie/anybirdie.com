@@ -4,7 +4,13 @@ const bookingCheckout = (() => {
   const dialog = get("#checkout");
   const api = bookingApi;
   let flow, draft, busy = false, pollTimer, expiryTimer;
-  const terminal = status => ["confirmed", "expired", "released"].includes(status);
+  const paymentWarning = "Your time is not reserved while you pay. We’ll check availability again after payment. If your sessions cannot be confirmed, your payment will be refunded.";
+  const pollDelays = [1000, 2000, 4000, 8000, 16000];
+  const refundStates = {
+    refund_pending: ["Full refund pending", "No booking was confirmed. Your full payment is being refunded."],
+    refunded: ["Refund issued", "No booking was confirmed. Bank posting time varies."],
+    refund_failed: ["Refund failed", "No booking was confirmed. Contact AnyBirdie with the checkout reference below."]
+  };
   const clock = iso => new Date(iso).toLocaleTimeString("en-GB", {
     hour: "2-digit", minute: "2-digit", second: "2-digit", timeZone: bookingConfig.timeZone
   }) + " SGT";
@@ -64,10 +70,10 @@ const bookingCheckout = (() => {
       for (const line of previous.lines) selections.set(line.id, line);
       if (date) submitDay();
     } else if (page === "times") {
-      if (previous.hold?.status === "confirmed") selections.clear();
+      if (previous.checkout?.status === "confirmed") selections.clear();
       renderSelections();
       refreshRows();
-      if (previous.hold || previous.conflict) {
+      if (previous.checkout || previous.conflict) {
         // Invalidate stale inventory without moving the customer to another outlet.
         const day = focusedDay;
         schedule.hidden = true;
@@ -82,8 +88,9 @@ const bookingCheckout = (() => {
   function safeURL(value) {
     try {
       const url = new URL(value);
-      if (url.protocol !== "https:" || url.username || url.password ||
-          url.href.includes(flow.hold.checkout_token) || url.href.includes(encodeURIComponent(flow.hold.checkout_token))) return null;
+      const token = flow.checkout.checkout_token;
+      if (url.protocol !== "https:" || url.username || url.password || url.searchParams.has("checkout_token") ||
+          (token && (url.href.includes(token) || url.href.includes(encodeURIComponent(token))))) return null;
       return url.href;
     } catch { return null; }
   }
@@ -94,6 +101,35 @@ const bookingCheckout = (() => {
     add("small", displaySetup(line), item);
     if (price) add("span", priceLabel(price), item);
     return item;
+  }
+
+  function voucherForm() {
+    const details = add("details", "", dialog, "voucher");
+    add("summary", flow.quotedVoucher ? "Voucher applied" : "Add a voucher", details);
+    const form = add("form", "", details);
+    const input = add("input", "", form);
+    input.setAttribute("aria-label", "Voucher code");
+    input.placeholder = "Voucher code";
+    input.autocomplete = "off";
+    input.required = true;
+    input.value = flow.quotedVoucher || "";
+    const apply = add("button", "Apply", form);
+    apply.type = "submit";
+    function update(code) {
+      if (busy) return;
+      flow.voucher = code;
+      run("quote");
+    }
+    form.onsubmit = event => {
+      event.preventDefault();
+      if (input.value.trim()) update(input.value.trim());
+    };
+    if (flow.quotedVoucher) {
+      const remove = add("button", "Remove", form);
+      remove.type = "button";
+      remove.onclick = () => update("");
+    }
+    return input;
   }
 
   function showQuote() {
@@ -117,8 +153,9 @@ const bookingCheckout = (() => {
     if (lines.some((line, i) => matched[i].price_minor !== line.price_minor || matched[i].currency !== line.currency)) {
       add("p", "The price has changed. Review the new total before continuing.", dialog, "attention");
     }
-    const expiry = add("p", "Quote valid until " + clock(quote.expires_at) + ". Sessions are not held yet.");
-    const form = add("form", "");
+    const expiry = add("p", "Quote valid until " + clock(quote.expires_at) + ". Your time is not reserved.");
+    const voucher = voucherForm();
+    const form = add("form", "", dialog, "customer");
     const customer = flow.customer;
     for (const [name, label, type, length] of [
       ["name", "Full name", "text", 120], ["email", "Email", "email", 254],
@@ -155,6 +192,7 @@ const bookingCheckout = (() => {
       label.append("I agree" + (policy.required ? " (required)" : " (optional)"));
       checks.push(check);
     }
+    if (quote.payment_required) add("p", paymentWarning, form, "payment-warning");
     const submit = add("button", quote.payment_required ? "Continue to payment" : "Confirm booking", form, "solid");
     submit.type = "submit";
     const expired = () => api.now() >= Date.parse(quote.expires_at);
@@ -168,113 +206,156 @@ const bookingCheckout = (() => {
     form.onsubmit = event => {
       event.preventDefault();
       if (busy) return;
+      if (voucher.value.trim() !== (flow.quotedVoucher || "")) {
+        flow.voucher = voucher.value.trim();
+        return run("quote");
+      }
       if (expired()) return run("quote");
       for (const name of ["name", "email", "phone", "notes"]) customer[name] = form.elements[name].value.trim();
       if (!customer.phone) delete customer.phone;
       flow.accepted = checks.filter(check => check.checked).map(check => check.value);
-      run("hold");
+      run("start");
     };
     action("Back to sessions", () => leave(true));
   }
 
-  function showStatus(message, poll = 0, verified = false) {
-    const hold = flow.hold;
-    if (hold.status === "confirmed") {
-      draft = null;
-      const atVenue = hold.payment_status === "pay_at_venue";
-      screen(atVenue ? "Booking confirmed — payment at venue" : "Booking confirmed",
-        labels[flow.venue] + " · " + priceLabel({ currency: hold.currency, price_minor: hold.total_minor }));
-      const bookings = [...(hold.bookings || [])];
-      for (const line of flow.lines) {
-        const item = sessionSummary(line, null, dialog);
-        const index = bookings.findIndex(record => record.service_id === line.service_id &&
-          Date.parse(record.start_time) === Date.parse(line.start_time));
-        const booking = index >= 0 && bookings.splice(index, 1)[0];
-        const url = safeURL(booking?.manage_url);
-        if (url) {
-          const link = add("a", "Manage booking", item);
-          link.href = url;
-          link.target = "_blank";
-          link.rel = "noopener noreferrer";
-        }
+  function showConfirmation(checkout) {
+    draft = null;
+    const atVenue = checkout.payment_status === "pay_at_venue";
+    screen(atVenue ? "Booking confirmed — payment at venue" : "Booking confirmed",
+      labels[flow.venue] + " · " + priceLabel({ currency: checkout.currency, price_minor: checkout.total_minor }));
+    const bookings = [...(checkout.bookings || [])];
+    for (const line of flow.lines) {
+      const item = sessionSummary(line, null, dialog);
+      const index = bookings.findIndex(record => record.service_id === line.service_id &&
+        Date.parse(record.start_time) === Date.parse(line.start_time) && Date.parse(record.end_time) === Date.parse(line.end_time));
+      if (index < 0) continue;
+      const url = safeURL(bookings.splice(index, 1)[0].manage_url);
+      if (url) {
+        const link = add("a", "Manage booking", item);
+        link.href = url;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
       }
-      if (dialog.querySelector("a")) add("p", "Keep your private management links before closing.");
-      else {
-        add("p", "Management links aren’t available yet.");
-        action("Check booking status", () => run("status"));
+    }
+    if (dialog.querySelectorAll("a").length === flow.lines.length) {
+      add("p", "Keep your private management links before closing.");
+    } else {
+      add("p", "Some management links aren’t available yet.");
+      if (checkout.checkout_token) action("Check booking status", () => run("status"));
+    }
+    action("Done", () => leave(), true);
+  }
+
+  function reference() {
+    add("p", "Checkout reference · " + flow.checkout.checkout_id, dialog, "reference");
+  }
+
+  function contact() {
+    const link = add("a", "Contact AnyBirdie", dialog, "checkout-help");
+    link.href = "mailto:team@anybirdie.com";
+  }
+
+  function noAccess() {
+    screen("Check your booking", "This tab has no private booking details. Open your original checkout tab or contact AnyBirdie before paying again.");
+    if (flow?.checkout) reference();
+    contact();
+    action("Return home", () => leave(), true);
+  }
+
+  function poll(attempt) {
+    action("Check booking status", () => run("status"));
+    if (attempt < pollDelays.length) {
+      pollTimer = setTimeout(() => run("status", attempt + 1), pollDelays[attempt]);
+    } else {
+      add("p", "Automatic checks have paused. Check again here for an update.");
+    }
+  }
+
+  function showStatus(attempt) {
+    const { checkout } = flow;
+    const { status, payment_status: payment, message } = checkout;
+    // A failed or cancelled cart can still have a payment being refunded.
+    const refund = Object.hasOwn(refundStates, payment) ? payment : status;
+    if (Object.hasOwn(refundStates, refund)) {
+      screen(...refundStates[refund]);
+      reference();
+      if (refund === "refund_pending" && checkout.checkout_token) {
+        poll(attempt);
+        add("p", "Keep your checkout reference before closing. Closing ends automatic refund checks.");
+        action("Close", () => leave());
+      } else {
+        if (refund === "refund_failed" || !checkout.checkout_token) contact();
+        action("Done", () => leave(), true);
       }
-      action("Done", () => leave(), true);
       return;
     }
-    if (hold.status === "expired" || hold.status === "released") {
-      screen(hold.status === "expired" ? "Your hold expired" : "Hold released",
-        "The sessions are no longer held." + (hold.payment_status.startsWith("refund") ?
-          " Refund status · " + hold.payment_status.replaceAll("_", " ") : ""));
+    if (status === "confirmed") return showConfirmation(checkout);
+    if (["failed", "expired", "cancelled", "released"].includes(status)) {
+      const title = status === "failed" ? "Checkout failed" : status === "expired" ? "Checkout expired" : "Checkout cancelled";
+      screen(title, "No booking was confirmed.");
+      if (message || checkout.failure_code) add("p", message || checkout.failure_code);
+      reference();
       action("Review sessions", () => leave(true), true);
       action("Close", () => leave());
       return;
     }
+    if (!checkout.checkout_token) return noAccess();
+    if (status !== "pending") throw new Error("Unexpected checkout status. Please check again.");
 
-    screen("Booking pending", message || "Your booking hasn’t been confirmed.");
-    add("p", "Hold expires at " + clock(hold.expires_at) + ". Keep this tab open.");
-    const releasing = flow.pending?.method === "DELETE";
-    if (poll && poll <= 4) {
-      add("p", "Checking your booking…", dialog, "working");
-      pollTimer = setTimeout(() => run("status", poll + 1), 1000 * 2 ** (poll - 1));
-    } else if (!releasing && api.now() < Date.parse(hold.expires_at)) {
-      const resume = safeURL(hold.checkout_url);
-      if (resume && !flow.pending) action("Resume payment", () => redirect(resume), true);
-      else action(flow.pending ? "Retry checkout" : flow.paymentRequired ? "Continue to payment" : "Confirm booking",
-        () => run("checkout"), true);
+    screen("Checking payment", payment === "unpaid" ? paymentWarning :
+      "Your time is not reserved. Keep this tab open while we check your booking.");
+    reference();
+    const cancelling = flow.pending?.method === "DELETE";
+    if (!cancelling && payment === "unpaid") {
+      action(flow.pending ? "Retry resume" : "Resume payment", () => run("resume"), true);
     }
-    action("Check booking status", () => run("status"));
-    if (!flow.pending || releasing || verified) {
-      action(releasing ? "Retry release" : "Release hold", () => {
-        // A private status check still found an open hold. A deliberate release
-        // supersedes any uncertain checkout. Never reuse its POST key for DELETE.
-        if (verified && !releasing) flow.pending = null;
-        run("release");
-      });
-    }
-  }
-
-  function redirect(url) {
-    api.write(flow);
-    screen("Opening checkout", "Keep this tab open to return to your booking.");
-    action("Check booking status", () => run("status"));
-    location.assign(url);
+    poll(attempt);
+    action(cancelling ? "Retry cancellation" : "Cancel checkout", () => {
+      // Cancelling deliberately supersedes an interrupted resume, never its key.
+      if (!cancelling) flow.pending = null;
+      run("cancel");
+    });
   }
 
   function showError(error, operation) {
-    const message = error.message;
-    if (flow.hold) {
-      if (operation === "status" || error.code === "HOLD_EXPIRED") {
-        screen(error.code === "HOLD_EXPIRED" ? "Your hold expired" : "Unable to verify booking", message);
-        action("Check booking status", () => run("status"), true);
-        return;
-      }
-      return showStatus(message, error.code === "PAYMENT_PROCESSING" ? 1 : 0);
+    if (flow.checkout) {
+      screen("Unable to verify checkout", error.message);
+      reference();
+      action("Check booking status", () => run("status"), true);
+      if (flow.pending?.method === "DELETE") action("Retry cancellation", () => run("cancel"));
+      if (flow.pending?.method === "POST") action("Retry resume", () => run("resume"));
+      contact();
+      action("Close", close); // Keep the original attempt for recovery.
+      return;
     }
     const stale = ["QUOTE_CHANGED", "QUOTE_EXPIRED"].includes(error.code);
     const conflict = error.code === "SLOT_UNAVAILABLE";
     if (conflict) flow.conflict = true;
     screen(conflict ? "Session unavailable" : stale ? "Review a new quote" :
-      flow.pending ? "Request interrupted" : "Check your booking", message);
+      flow.pending ? "Request interrupted" : "Check your booking", error.message);
     if (flow.pending) {
       add("p", "Retry in this tab to recover the same request.");
       action("Retry", () => run(operation), true);
     } else if (!conflict) {
-      if (operation === "hold" && !stale && flow.quote) action("Review details", showQuote, true);
-      else action(stale ? "Refresh quote" : "Retry quote", () => run("quote"), true);
+      if (operation === "quote" && flow.voucher && flow.quote) {
+        action("Review voucher", () => {
+          flow.voucher = flow.quotedVoucher;
+          showQuote();
+          dialog.querySelector(".voucher").open = true;
+        }, true);
+      } else if (operation === "start" && !stale && flow.quote) {
+        action("Review details", showQuote, true);
+      } else action(stale ? "Refresh quote" : "Retry quote", () => run("quote"), true);
     }
-    if (flow.pending?.path !== "/holds") action("Back to sessions", () => leave(true));
+    if (flow.pending?.path !== "/checkouts") action("Back to sessions", () => leave(true));
   }
 
-  async function run(operation, poll = 0) {
+  async function run(operation, attempt = 0) {
     if (busy) return;
     busy = true;
-    const labels = { quote: "Checking prices", hold: "Holding sessions", checkout: "Completing checkout",
-      status: "Checking your booking", release: "Releasing sessions" };
+    const labels = { quote: "Checking prices", start: "Starting checkout", resume: "Resuming payment",
+      status: "Checking your booking", cancel: "Cancelling checkout" };
     screen(labels[operation], "Please keep this tab open.");
     dialog.querySelector("p").className = "working";
     try {
@@ -282,29 +363,26 @@ const bookingCheckout = (() => {
         await api.quote(flow);
         return showQuote();
       }
-      if (operation === "hold") {
-        await api.hold(flow);
-        if (flow.hold.status !== "held") return showStatus();
-        operation = "checkout";
+      if (operation === "start") await api.startCheckout(flow);
+      else if (operation === "resume") await api.resumeCheckout(flow);
+      else if (operation === "cancel") await api.cancelCheckout(flow);
+      else await api.status(flow);
+
+      // Only an explicit start or resume can navigate to the provider. Status
+      // reads (including a browser return) never create or redirect a payment.
+      const { checkout } = flow;
+      if ((operation === "start" || operation === "resume") && checkout.status === "pending" &&
+          checkout.payment_status === "unpaid" && checkout.checkout_url) {
+        if (!checkout.checkout_token) return noAccess();
+        const url = safeURL(checkout.checkout_url);
+        if (!url) throw new Error("Unable to open checkout safely. Check your booking status.");
+        // The API committed the checkout ID and token together before resolving.
+        screen("Opening checkout", paymentWarning);
+        action("Check booking status", () => run("status"));
+        location.assign(url);
+        return;
       }
-      if (operation === "checkout") {
-        await api.checkout(flow);
-        if (flow.hold.status === "held" && flow.hold.checkout_url) {
-          const url = safeURL(flow.hold.checkout_url);
-          if (!url) throw new Error("Unable to open this checkout safely. Check your booking status.");
-          return redirect(url);
-        }
-        poll = 1;
-      } else if (operation === "release") {
-        await api.release(flow);
-      } else {
-        const result = await api.status(flow.hold);
-        flow.hold = api.merge(flow.hold, result);
-        if (terminal(result.status)) flow.pending = null;
-        if (result.status === "confirmed") flow.customer = null;
-        api.write(flow);
-      }
-      showStatus(null, poll, operation === "status" && flow.hold.status === "held");
+      showStatus(attempt);
     } catch (error) {
       showError(error, operation);
     } finally {
@@ -314,13 +392,26 @@ const bookingCheckout = (() => {
 
   function recover(saved) {
     flow = saved;
-    if (!flow) {
-      screen("Check your booking", "Open the original checkout tab to check your reservation. This tab has no private booking details.");
-      action("Return home", () => leave(), true);
-    } else if (flow.hold) run("status", 1);
-    else if (flow.pending) showError(new Error("Check the previous request before continuing."),
-      flow.pending.path === "/holds" ? "hold" : "quote");
-    else if (flow.quote) showQuote();
+    if (!flow) return noAccess();
+    // A tab open during the 3.0 upgrade may still contain the previous ID alias.
+    // Verify that attempt through 3.1, never replay a deprecated operation.
+    if (flow.hold) {
+      const { hold_id, checkout_token } = flow.hold;
+      flow.checkout = { checkout_id: hold_id, checkout_token };
+      delete flow.hold;
+      flow.pending = null;
+      api.write(flow);
+    }
+    if (flow.checkout) {
+      if (!flow.checkout.checkout_token) return noAccess();
+      return run("status");
+    }
+    if (flow.pending) {
+      if (!["/quotes", "/checkouts"].includes(flow.pending.path)) return noAccess();
+      return showError(new Error("Check the previous request before continuing."),
+        flow.pending.path === "/checkouts" ? "start" : "quote");
+    }
+    if (flow.quote) showQuote();
     else run("quote");
   }
 
@@ -342,7 +433,7 @@ const bookingCheckout = (() => {
 
   dialog.addEventListener("cancel", event => {
     event.preventDefault();
-    if (!busy && !flow?.hold && flow?.pending?.path !== "/holds") leave(true);
+    if (!busy && !flow?.checkout && flow?.pending?.path !== "/checkouts") leave(true);
   });
 
   async function resume() {

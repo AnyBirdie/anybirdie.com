@@ -28,13 +28,19 @@ The walkthrough adapts the supplied simulator demo. It loads as the section appr
 
 ## Live booking
 
-[HyperScheduling’s public API](https://hyperscheduling.com/public-api-docs.md) supplies availability, prices, policies, holds and bookings. `booking-config.js` lists the public channel, per-outlet resources, published services and both callback URLs. The site loads without catalog access. Place IDs are unused. Course is available for both bays at each outlet. Only Kitchener Bay 2 has a published Range service.
+[HyperScheduling 3.1](https://hyperscheduling.com/public-api-docs.md) supplies availability, prices, policies and checkout. `booking-config.js` lists the public channel, resources, published services and both registered callback URLs. The site loads without catalog access. Place IDs are unused. Both outlets offer Course on both bays and a Suite. Only Kitchener Bay 2 has a published Range service.
 
-The date picker and outlet cards are local. Each requested day loads both bay resources and the Suite service in parallel. The picker checks proposed items through availability search and retrieves an exact price for the selected duration. A session in the cart does not reserve capacity. The quote is reviewed before customer details and policy acceptance go to the hold endpoint.
+The date picker and outlet cards are local. Each requested day loads both bay resources and the Suite service in parallel. The picker checks proposed items through availability search and retrieves the exact price for the selected duration. Applying or removing a voucher code refreshes the quote and requires fresh agreement to the policies. Account-bound benefits require a verified HyperScheduling session. The public form supports directly redeemable codes.
 
-The booking service decides whether online payment is required. A payment-at-venue confirmation leaves the balance outstanding. The app never substitutes another booking route for an online checkout failure. Use **Release hold** to abandon an open hold. A confirmed booking must be managed using its private link.
+After quote review, `POST /checkouts` sends the customer details, policy acceptance and registered callbacks together. Only a confirmed response reserves sessions. Services without an online payment requirement can confirm immediately at the quoted price. A payment-at-venue confirmation leaves the balance outstanding. Online payment failures never switch the cart to payment at the venue.
 
-Recovery uses session storage in the original browser tab. Do not share that session or include it in logs. Hold and checkout requests persist the exact body and key before transmission. Keep the tab open to recover after a disconnect. Both return and cancellation go to [the confirmation page](https://anybirdie.github.io/anybirdie.com/booking/confirmation). The page discards query parameters and requests private status. Hosted checkout must return to the initiating origin for browser session recovery. Register each additional HTTPS origin and its exact callback in HyperScheduling before using it for a payment redirect.
+Pending checkout reserves no resources, class seats or voucher value. HyperScheduling verifies payment and checks the entire cart again before confirmation. If the paid cart cannot be confirmed, the service initiates a full refund. The site shows the refund status and checkout reference. Use **Resume payment** or **Cancel checkout** for an unpaid attempt. Use the private management links for confirmed bookings.
+
+### Recovery
+
+Session storage in the original browser tab holds private capabilities and the exact request body and key for each in-flight operation. Keep the tab open and never include session contents in logs. Retry interrupted operations using the original request. Refresh and return use the private checkout status endpoint, with five follow-up checks for pending payments or refunds. A missing token requires the original tab or help from AnyBirdie.
+
+Both return and cancellation go to [the confirmation page](https://anybirdie.github.io/anybirdie.com/booking/confirmation). The page discards query parameters. Hosted checkout must return to the initiating origin for browser session recovery. Register each additional HTTPS origin and its exact callback in HyperScheduling before using it for a payment redirect.
 
 ### Tests
 

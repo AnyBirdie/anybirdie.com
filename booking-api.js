@@ -194,50 +194,68 @@ class BookingAPI {
   }
 
   quote(flow) {
-    return this.mutate(flow, "/quotes", { items: BookingAPI.items(flow.lines) }, quote => {
+    const body = { items: BookingAPI.items(flow.lines) };
+    if (flow.voucher) body.voucher_code = flow.voucher;
+    return this.mutate(flow, "/quotes", body, quote => {
       if (!quote.quote_id || !quote.quote_token || !Date.parse(quote.expires_at) ||
           typeof quote.payment_required !== "boolean" || !Array.isArray(quote.policies) ||
           !Number.isInteger(quote.total_minor) || !/^[A-Z]{3}$/.test(quote.currency) ||
           quote.items?.length !== flow.lines.length) throw new Error("Incomplete quote. Please retry.");
-      return { quote, accepted: [] };
+      return { quote, accepted: [], quotedVoucher: flow.voucher };
     });
   }
 
-  hold(flow) {
+  startCheckout(flow) {
     const { quote_id, quote_token } = flow.quote;
-    return this.mutate(flow, "/holds", {
-      quote_id, quote_token, customer: flow.customer, accepted_policy_ids: flow.accepted
-    }, hold => {
-      if (!hold.checkout_token || !hold.hold_id || !Date.parse(hold.expires_at)) {
-        throw new Error("We couldn’t verify the hold. Retry to recover it.");
-      }
-      return { hold, quote: null, accepted: [], paymentRequired: flow.quote.payment_required };
-    });
+    flow.callbacks ??= this.config.checkout;
+    return this.mutate(flow, "/checkouts", {
+      quote_id, quote_token, customer: flow.customer, accepted_policy_ids: flow.accepted, ...flow.callbacks
+    }, result => ({
+      ...this.checkoutChanges(flow, result),
+      quote: null, voucher: null, quotedVoucher: null, accepted: []
+    }));
   }
 
-  privatePath(hold) {
-    if (!hold.checkout_token || !/^[\w-]{1,100}$/.test(hold.hold_id)) throw new Error("Missing private booking details.");
-    return "/holds/" + hold.hold_id;
+  privatePath(checkout) {
+    if (!checkout?.checkout_token || !/^[\w-]{1,100}$/.test(checkout.checkout_id || "")) {
+      throw new Error("Missing private checkout details. Contact AnyBirdie before starting another payment.");
+    }
+    return "/checkouts/" + checkout.checkout_id;
   }
 
-  status(hold) {
-    return this.request(this.privatePath(hold), { token: hold.checkout_token });
+  // Private status responses can omit the original token. Do not merge a stale
+  // payment URL or booking list into a more recent checkout snapshot.
+  checkoutChanges(flow, result) {
+    const previous = flow.checkout;
+    if (!/^[\w-]{1,100}$/.test(result.checkout_id || "") || !result.status ||
+        (previous && result.checkout_id !== previous.checkout_id)) {
+      throw new Error("We couldn’t verify this checkout. Check the same attempt again.");
+    }
+    const checkout = { ...result, checkout_token: result.checkout_token || previous?.checkout_token };
+    return { checkout, customer: checkout.status === "confirmed" ? null : flow.customer };
   }
 
-  checkout(flow) {
-    return this.mutate(flow, this.privatePath(flow.hold) + "/checkout", this.config.checkout,
-      result => ({ hold: this.merge(flow.hold, result), customer: result.status === "confirmed" ? null : flow.customer }),
-      { token: flow.hold.checkout_token });
+  async status(flow) {
+    const { checkout } = flow;
+    const result = await this.request(this.privatePath(checkout), { token: checkout.checkout_token });
+    const changes = this.checkoutChanges(flow, result);
+    // A pending read does not settle an interrupted resume or cancellation.
+    if (result.status !== "pending" || result.payment_status?.startsWith("refund")) changes.pending = null;
+    this.write({ ...flow, ...changes });
+    Object.assign(flow, changes);
+    return result;
   }
 
-  release(flow) {
-    return this.mutate(flow, this.privatePath(flow.hold), undefined,
-      result => ({ hold: this.merge(flow.hold, result) }), { token: flow.hold.checkout_token });
+  resumeCheckout(flow) {
+    const { checkout } = flow;
+    return this.mutate(flow, this.privatePath(checkout) + "/resume", flow.callbacks || this.config.checkout,
+      result => this.checkoutChanges(flow, result), { token: checkout.checkout_token });
   }
 
-  merge(hold, result) {
-    if (result.hold_id !== hold.hold_id || !result.status) throw new Error("Check your reservation status again.");
-    return { ...result, checkout_token: hold.checkout_token };
+  cancelCheckout(flow) {
+    const { checkout } = flow;
+    return this.mutate(flow, this.privatePath(checkout), undefined,
+      result => this.checkoutChanges(flow, result), { token: checkout.checkout_token });
   }
 }
 

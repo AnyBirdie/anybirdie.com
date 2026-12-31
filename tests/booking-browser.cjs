@@ -19,10 +19,10 @@ async function fixture(t, scenario = {}) {
   const page = await browser.newPage({ reducedMotion: "reduce", viewport: { width: scenario.mobile ? 360 : 1280, height: 800 } });
   page.setDefaultTimeout(5000);
   const calls = [], errors = [];
-  let items, status = "held";
+  let items, total, status = "pending";
   const details = () => ({
-    hold_id: "mock-hold", status, expires_at: later(), server_time: new Date().toISOString(),
-    currency: "SGD", total_minor: 4500, payment_status: scenario.online ? "unpaid" : "pay_at_venue",
+    checkout_id: "attempt-1", status, reserved: status === "confirmed", expires_at: later(), server_time: new Date().toISOString(),
+    currency: "SGD", total_minor: total, payment_status: scenario.payment || (scenario.online ? "unpaid" : "pay_at_venue"),
     bookings: status === "confirmed" ? items.map((item, i) => ({ ...item, manage_url: "https://example.invalid/manage/" + i })) : []
   });
   page.on("pageerror", error => errors.push(error.message));
@@ -43,36 +43,41 @@ async function fixture(t, scenario = {}) {
     const body = request.postDataJSON();
     calls.push({ endpoint, body, method, key: headers["idempotency-key"] });
     if (method !== "GET" && !headers["idempotency-key"]) errors.push("Missing request key");
-    if (endpoint.startsWith("/holds/") && headers.authorization !== "Bearer mock-private") errors.push("Missing bearer");
+    if (endpoint.startsWith("/checkouts/") && headers.authorization !== "Bearer mock-private") errors.push("Missing bearer");
+    if (endpoint === "/checkouts" && headers.authorization) errors.push("Unexpected bearer");
     if (url.href.includes("mock-private")) errors.push("Token in URL");
     const ok = result => route.fulfill({ json: { ok: true, result } });
     const reject = (error, message) => route.fulfill({ status: 409, json: { ok: false, error, message } });
     if (endpoint === "/quotes") {
       items = body.items;
+      total = body.voucher_code === "BIRDIE" ? 0 : 4500 * items.length;
       return ok({ quote_id: "q", quote_token: "mock-quote", expires_at: scenario.expiredQuote ? new Date(Date.now() - 5000).toISOString() : later(),
-        held: false, payment_required: !!scenario.online,
-        currency: "SGD", total_minor: 4500, items: items.map(item => ({ ...item, price_minor: 4500, currency: "SGD" })),
+        payment_required: !!scenario.online && total > 0,
+        currency: "SGD", total_minor: total, items: items.map(item => ({ ...item, price_minor: total ? 4500 : 0, currency: "SGD" })),
         policies: [{ name: "House rules", content: "Review before confirming.", id: "required", required: true }] });
     }
-    if (endpoint === "/holds") {
-      if (scenario.holdError) return reject(scenario.holdError, "Review your selection.");
-      if (scenario.lostHold) {
-        scenario.lostHold = false;
+    if (endpoint === "/checkouts" && method === "POST") {
+      if (scenario.checkoutError) return reject(scenario.checkoutError, "Review your selection.");
+      if (scenario.noStripe) return reject("PAYMENTS_NOT_READY", "Online payments are not configured.");
+      status = scenario.status || (scenario.online && total > 0 ? "pending" : "confirmed");
+      if (scenario.lostCheckout) {
+        scenario.lostCheckout = false;
         return route.abort();
       }
-      return ok({ ...details(), checkout_token: "mock-private" });
+      return ok({ ...details(), checkout_token: "mock-private",
+        checkout_url: scenario.redirect ? "https://payment.invalid/session" : undefined });
     }
-    if (endpoint.endsWith("/checkout")) {
-      if (scenario.redirect) return ok({ ...details(), checkout_url: "https://payment.invalid/session" });
-      if (scenario.online) return reject("PAYMENTS_NOT_READY", "Online payments are not configured.");
-      status = "confirmed";
-      if (scenario.lostCheckout) return route.abort();
+    if (endpoint === "/checkouts/attempt-1/resume" && method === "POST") {
+      return ok({ ...details(), checkout_url: "https://payment.invalid/same-attempt" });
+    }
+    if (endpoint === "/checkouts/attempt-1") {
+      if (method === "DELETE") status = "cancelled";
+      else if (scenario.status) status = scenario.status;
       return ok(details());
     }
-    if (endpoint === "/holds/mock-hold") {
-      if (method === "DELETE") status = "released";
-      if (scenario.expiredHold) status = "expired";
-      return ok(details());
+    if (!/^\/(resources|services)\//.test(endpoint) && endpoint !== "/availability/search") {
+      errors.push("Unexpected API request");
+      return route.abort();
     }
     if (scenario.delay && endpoint.includes(outlet.bays[1])) await scenario.delay;
     if (scenario.failBay && endpoint.includes(outlet.bays[1])) return reject("FORBIDDEN", "Try this date again.");
@@ -126,8 +131,8 @@ async function fixture(t, scenario = {}) {
   return { page, calls, click, button, open, select, review };
 }
 
-test("mobile cart, simultaneous bays, edit exclusion, policy, double submit, lost hold response and refresh", async t => {
-  const { page, calls, click, button, open, select, review } = await fixture(t, { mobile: true, lostHold: true });
+test("mobile cart, simultaneous bays, edit exclusion, policy, double submit, lost checkout response and refresh", async t => {
+  const { page, calls, click, button, open, select, review } = await fixture(t, { mobile: true, lostCheckout: true });
   await open();
   await select();
   await select("12:00", 2, "range");
@@ -144,19 +149,22 @@ test("mobile cart, simultaneous bays, edit exclusion, policy, double submit, los
   await page.waitForSelector("#picker", { state: "hidden" });
   await review();
   await page.uncheck("#checkout [type=checkbox]");
-  await click("#checkout form button");
-  assert.equal(calls.filter(c => c.endpoint === "/holds").length, 0);
+  await click("#checkout .customer button");
+  assert.equal(calls.filter(c => c.endpoint === "/checkouts").length, 0);
   await page.check("#checkout [type=checkbox]");
-  await page.locator("#checkout form button").evaluate(button => { button.click(); button.click(); });
+  await page.locator("#checkout .customer button").evaluate(button => { button.click(); button.click(); });
   await page.getByText("Request interrupted").waitFor();
   await page.reload();
   await button("Retry");
   await page.getByText("Booking confirmed — payment at venue").waitFor();
-  const holds = calls.filter(c => c.endpoint === "/holds");
-  assert.equal(holds.length, 2);
-  assert.deepEqual(holds[0], holds[1]);
-  assert.deepEqual(holds[0].body.accepted_policy_ids, ["required"]);
-  assert.equal(calls.filter(c => c.endpoint.endsWith("/checkout")).length, 1);
+  const attempts = calls.filter(c => c.endpoint === "/checkouts");
+  assert.equal(attempts.length, 2);
+  assert.deepEqual(attempts[0], attempts[1]);
+  assert.deepEqual(attempts[0].body.accepted_policy_ids, ["required"]);
+  assert.equal(attempts[0].body.return_url, config.checkout.return_url);
+  assert.equal(attempts[0].body.cancel_url, config.checkout.cancel_url);
+  assert.equal(attempts[0].body.quote_token, "mock-quote");
+  assert.match(await page.innerText("#checkout"), /SGD\s*135\.00/);
   assert.equal(await page.getByText("Manage booking").count(), 3);
   await page.reload();
   await page.getByText("Booking confirmed — payment at venue").waitFor();
@@ -164,8 +172,8 @@ test("mobile cart, simultaneous bays, edit exclusion, policy, double submit, los
   await button("Done");
 });
 
-test("required online payment error stays unconfirmed, Suite extension, authenticated release", async t => {
-  const { page, calls, click, button, open, review } = await fixture(t, { online: true });
+test("required online payment error stays unconfirmed, Suite extension", async t => {
+  const { page, calls, click, button, open, review } = await fixture(t, { online: true, noStripe: true });
   await open();
   await click(slot("12:00"));
   await click('[data-bay="suite"]');
@@ -179,38 +187,119 @@ test("required online payment error stays unconfirmed, Suite extension, authenti
   await button("Continue to payment");
   await page.getByText("Online payments are not configured.").waitFor();
   assert.equal(await page.getByText(/Booking confirmed/).count(), 0);
-  await button("Release hold");
-  await page.getByText("Hold released").waitFor();
-  assert.equal(calls.at(-1).method, "DELETE");
-  assert.deepEqual(calls.find(c => c.endpoint.endsWith("/checkout")).body, config.checkout);
+  assert.equal(calls.filter(c => c.endpoint === "/checkouts").length, 1);
+  assert.equal(calls.at(-1).endpoint, "/checkouts");
 });
 
-test("status recovers a lost confirmation without creating a second checkout", async t => {
-  const { page, calls, open, select, review, button } = await fixture(t, { lostCheckout: true });
-  await open(); await select(); await review(); await button("Confirm booking");
-  await page.getByText("Booking pending").waitFor();
-  await page.reload();
-  await page.getByText("Booking confirmed — payment at venue").waitFor();
-  assert.equal(calls.at(-1).method, "GET");
-  assert.equal(calls.filter(c => c.endpoint.endsWith("/checkout")).length, 1);
-});
+const warning = "Your time is not reserved while you pay. We’ll check availability again after payment. If your sessions cannot be confirmed, your payment will be refunded.";
 
-test("checkout redirect and bogus success parameters do not prove payment", async t => {
-  const { page, open, select, review, button } = await fixture(t, { online: true, redirect: true });
-  await open(); await select(); await review(); await button("Continue to payment");
+test("paid checkout persists before redirect, recovery only reads, resume keeps the attempt, paid status alone is insufficient", async t => {
+  const scenario = { online: true, redirect: true, mobile: true };
+  const { page, calls, open, select, review, button } = await fixture(t, scenario);
+  await open(); await select(); await review();
+  assert.equal(await page.innerText("#checkout .payment-warning"), warning);
+  await button("Continue to payment");
   await page.waitForURL("https://payment.invalid/session");
   await page.goto(config.checkout.return_url + "?status=confirmed&paid=true");
-  await page.getByText("Booking pending").waitFor();
+  await page.getByText("Checking payment", { exact: true }).waitFor();
   assert.equal(await page.getByText(/Booking confirmed/).count(), 0);
-  await button("Release hold");
-  await page.getByText("Hold released").waitFor();
+  await page.reload();
+  await page.getByText("Checking payment", { exact: true }).waitFor();
+  assert.equal(calls.at(-1).method, "GET");
+  await button("Resume payment");
+  await page.waitForURL("https://payment.invalid/same-attempt");
+  assert.deepEqual(calls.at(-1).body, config.checkout);
+  assert.equal(calls.at(-1).endpoint, "/checkouts/attempt-1/resume");
+  scenario.payment = "paid";
+  await page.goto(config.checkout.return_url);
+  await page.getByText("Checking payment", { exact: true }).waitFor();
+  assert.equal(await page.getByText(/Booking confirmed/).count(), 0);
+  scenario.status = "confirmed";
+  await page.getByText("Booking confirmed", { exact: true }).waitFor();
+  assert.equal(await page.getByText("Manage booking").getAttribute("href"), "https://example.invalid/manage/0");
+  assert.equal(calls.filter(c => c.endpoint === "/checkouts").length, 1);
+});
+
+test("a pending attempt can be cancelled privately, a return without a token cannot confirm", async t => {
+  const { page, calls, open, select, review, button } = await fixture(t, { online: true });
+  await open(); await select(); await review(); await button("Continue to payment");
+  await button("Cancel checkout");
+  await page.getByText("Checkout cancelled").waitFor();
+  assert.equal(calls.at(-1).method, "DELETE");
+  assert.equal(calls.at(-1).endpoint, "/checkouts/attempt-1");
   await button("Close");
   await page.goto(config.checkout.return_url + "?status=confirmed");
   await page.getByText(/no private booking details/).waitFor();
 });
 
+test("paid but unavailable multi-session cart shows a full refund, never a partial confirmation", async t => {
+  const scenario = { online: true, redirect: true };
+  const { page, calls, open, select, review, button } = await fixture(t, scenario);
+  await open(); await select(); await select("12:00", 2); await review(); await button("Continue to payment");
+  await page.waitForURL("https://payment.invalid/session");
+  scenario.status = "failed";
+  scenario.payment = "refund_pending";
+  await page.goto(config.checkout.return_url + "?status=success");
+  await page.getByText("Full refund pending").waitFor();
+  assert.equal(await page.getByText("Manage booking").count(), 0);
+  scenario.payment = "refunded";
+  await page.getByText("Refund issued").waitFor();
+  assert.match(await page.innerText("#checkout"), /Bank posting time varies/);
+  assert.equal(calls.filter(c => c.endpoint === "/checkouts").length, 1);
+  assert.equal(calls.find(c => c.endpoint === "/quotes").body.items.length, 2);
+});
+
+test("refund failure displays the reference and contact route even on an HTTP 200", async t => {
+  const { page, open, select, review, button } = await fixture(t, { online: true, status: "failed", payment: "refund_failed" });
+  await open(); await select(); await review(); await button("Continue to payment");
+  await page.getByText("Refund failed").waitFor();
+  assert.match(await page.innerText("#checkout"), /attempt-1/);
+  assert.equal(await page.getByRole("link", { name: "Contact AnyBirdie" }).getAttribute("href"), "mailto:team@anybirdie.com");
+});
+
+test("a failed checkout never offers booking links even on an HTTP 200", async t => {
+  const { page, open, select, review, button } = await fixture(t, { online: true, status: "failed" });
+  await open(); await select(); await review(); await button("Continue to payment");
+  await page.getByText("Checkout failed").waitFor();
+  assert.match(await page.innerText("#checkout"), /No booking was confirmed/);
+  assert.equal(await page.locator("#checkout a").count(), 0);
+});
+
+test("pending polling has a fixed budget and never starts or resumes payment", async t => {
+  const { page, calls, open, select, review, button } = await fixture(t, { online: true });
+  await page.clock.install();
+  await open(); await select(); await review(); await button("Continue to payment");
+  await page.getByText("Checking payment", { exact: true }).waitFor();
+  for (const delay of [1000, 2000, 4000, 8000, 16000]) {
+    const read = page.waitForResponse(response => response.url().endsWith("/checkouts/attempt-1"));
+    await page.clock.fastForward(delay + 50);
+    await read;
+    await page.getByText("Checking payment", { exact: true }).waitFor();
+  }
+  await page.getByText(/Automatic checks have paused/).waitFor();
+  await page.clock.fastForward(120000);
+  const attempts = calls.filter(c => c.endpoint.startsWith("/checkouts"));
+  assert.deepEqual(attempts.map(c => c.method), ["POST", "GET", "GET", "GET", "GET", "GET"]);
+});
+
+test("optional voucher requires a fresh quote and agreement, zero due confirms directly", async t => {
+  const { page, calls, open, select, review, button } = await fixture(t, { online: true });
+  await open(); await select(); await review();
+  await page.click(".voucher summary");
+  await page.fill(".voucher input", "BIRDIE");
+  await button("Apply");
+  await page.getByText("No payment required.").waitFor();
+  assert.equal(await page.isChecked("#checkout [type=checkbox]"), false);
+  await page.check("#checkout [type=checkbox]");
+  await button("Confirm booking");
+  await page.getByText(/Booking confirmed/).waitFor();
+  assert.equal(calls.at(-2).body.voucher_code, "BIRDIE");
+  assert.equal(calls.at(-1).body.voucher_code, undefined);
+  assert.equal(calls.at(-1).endpoint, "/checkouts");
+});
+
 test("availability error and changed quote are recoverable with details preserved and new consent", async t => {
-  const scenario = { failBay: true, holdError: "QUOTE_CHANGED" };
+  const scenario = { failBay: true, checkoutError: "QUOTE_CHANGED" };
   const { page, click, button, open, select, review } = await fixture(t, scenario);
   await open();
   await page.waitForSelector("#retry-day");
@@ -220,40 +309,40 @@ test("availability error and changed quote are recoverable with details preserve
   await review();
   await button("Confirm booking");
   await button("Refresh quote");
-  await page.waitForSelector("#checkout form");
+  await page.waitForSelector("#checkout .customer");
   assert.equal(await page.inputValue("#checkout [name=email]"), "test@example.invalid");
   assert.equal(await page.isChecked("#checkout [type=checkbox]"), false);
 });
 
-test("expired hold restores sessions and contact details without submitting a new booking", async t => {
+test("expired checkout restores sessions and contact details without submitting a new booking", async t => {
   const scenario = { online: true };
   const { page, calls, open, select, review, button, click } = await fixture(t, scenario);
   await open(); await select(); await review(); await button("Continue to payment");
-  await page.getByText("Online payments are not configured.").waitFor();
-  scenario.expiredHold = true;
+  await page.getByText("Checking payment", { exact: true }).waitFor();
+  scenario.status = "expired";
   await button("Check booking status");
-  await page.getByText("Your hold expired").waitFor();
+  await page.getByText("Checkout expired").waitFor();
   await button("Review sessions");
   await click("#basket .quote-sessions");
-  await page.waitForSelector("#checkout form");
+  await page.waitForSelector("#checkout .customer");
   assert.equal(await page.inputValue("#checkout [name=email]"), "test@example.invalid");
-  assert.equal(calls.filter(c => c.endpoint === "/holds").length, 1);
+  assert.equal(calls.filter(c => c.endpoint === "/checkouts").length, 1);
 });
 
 test("expired quote requires fresh review, slot conflict goes back to updated availability", async t => {
-  const scenario = { expiredQuote: true, holdError: "SLOT_UNAVAILABLE" };
+  const scenario = { expiredQuote: true, checkoutError: "SLOT_UNAVAILABLE" };
   const { page, calls, open, select, review, button } = await fixture(t, scenario);
   await open(); await select(); await review();
   scenario.expiredQuote = false;
   await button("Refresh quote");
-  await page.waitForSelector("#checkout form");
-  assert.equal(calls.filter(c => c.endpoint === "/holds").length, 0);
+  await page.waitForSelector("#checkout .customer");
+  assert.equal(calls.filter(c => c.endpoint === "/checkouts").length, 0);
   await page.check("#checkout [type=checkbox]");
   await button("Confirm booking");
   await page.getByText("Session unavailable", { exact: true }).waitFor();
   await button("Back to sessions");
   await page.waitForSelector(slot("12:00"));
-  assert.equal(calls.filter(c => c.endpoint.endsWith("/checkout")).length, 0);
+  assert.equal(calls.filter(c => c.endpoint === "/checkouts").length, 1);
 });
 
 test("a superseded date request cannot replace a newer outlet", async t => {
