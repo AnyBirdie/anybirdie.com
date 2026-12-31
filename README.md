@@ -12,11 +12,7 @@ The booking card opens Katong and Kitchener in place. Choose a location, select 
 
 The left light represents Bay 1 and the right light represents Bay 2. Green means available. A hollow light means that bay is unavailable. Tap the lights for details or select the time to choose a bay and mode. When adding another time, reuse the setup from the closest earlier selection if available, or choose a different one. Tap a selected time to edit or remove it. Use Back or Escape to return.
 
-A Suite includes both bays at one outlet. Each eligible start has three consecutive hours available on both bays. Use the duration controls to add or remove whole hours, or choose the next time to extend by an hour. The minimum stays at three hours. Tap any covered time to edit the entire selection. The setup preference can be Golf, Karaoke, Movie, Presentation or F1. Each space has an information button in the time picker.
-
-Run `node --test backend/*.test.mjs` to check the availability service and Suite rules. The client checks both dates for overnight selections. A future booking service must recheck availability and reserve both bays for all covered hours in one transaction.
-
-GitHub Pages and the standalone file show **sample times**. Nothing is booked or held.
+A Suite includes both bays at one outlet. Its own service controls available starts, the minimum duration and any extensions. Use the duration controls to change the length of a session. Each space has an information button. Suite setup preferences are included in the editable notes.
 
 ## Support
 
@@ -30,28 +26,27 @@ The hero shortcuts lead to the shop, coaching enquiries, gift cards, session pac
 
 The walkthrough adapts the supplied simulator demo. It loads as the section approaches the viewport and includes a text alternative for reduced motion. The arrival scene illustrates access via the booking link and automatic setup before arrival. The shop shows a single [AnyBirdie gift card](assets/discover/gift-card-metal.webp). The lifestyle and pantry concepts are generated illustrations. The gallery identifies illustrative bay assignments separately from the two outlet exteriors.
 
-## Availability
+## Live booking
 
-The public client reads the `availability-api` meta tag in `index.html`. With no URL configured, a browser worker generates one-hour examples for both locations. With an endpoint set, the client sends `GET /api/availability?venue=katong&date=2027-01-03`. A failed live request presents a retry option and never substitutes sample data.
+[HyperScheduling’s public API](https://hyperscheduling.com/public-api-docs.md) supplies availability, prices, policies, holds and bookings. `booking-config.js` lists the public channel, per-outlet resources, published services and both callback URLs. The site loads without catalog access. Place IDs are unused. Course is available for both bays at each outlet. Only Kitchener Bay 2 has a published Range service.
 
-The independent, read-only Node service in `backend/server.mjs` uses a worker thread to read the new site's daily inventory. Run the tests with `node --test backend/server.test.mjs`. For a server deployment, set `ANYBIRDIE_INVENTORY` to a private folder outside this public repository, then run `node backend/server.mjs` on Node 22 or newer. The service listens on `127.0.0.1:8787` by default. Set `HOST`, `PORT` and `ANYBIRDIE_ORIGIN` as needed. The default browser origin is `https://anybirdie.github.io`. Supply the service's full HTTPS endpoint in the meta tag when the inventory feed and host are ready.
+The date picker and outlet cards are local. Each requested day loads both bay resources and the Suite service in parallel. The picker checks proposed items through availability search and retrieves an exact price for the selected duration. A session in the cart does not reserve capacity. The quote is reviewed before customer details and policy acceptance go to the hold endpoint.
 
-The inventory source writes one JSON array per venue and local date, such as `katong/2027-01-03.json` or `kitchener/2027-01-03.json`. Each record describes one bay at one time. The worker groups the available records by start time. Slots sharing a start time must share an end time. Times use 24-hour Singapore wall time.
+The booking service decides whether online payment is required. A payment-at-venue confirmation leaves the balance outstanding. The app never substitutes another booking route for an online checkout failure. Use **Release hold** to abandon an open hold. A confirmed booking must be managed using its private link.
 
-```json
-[
-  { "start": "10:00", "end": "11:00", "bay": 1, "modes": ["course"], "available": false },
-  { "start": "10:00", "end": "11:00", "bay": 2, "modes": ["course", "range"], "available": true }
-]
-```
+Recovery uses session storage in the original browser tab. Do not share that session or include it in logs. Hold and checkout requests persist the exact body and key before transmission. Keep the tab open to recover after a disconnect. Both return and cancellation go to [the confirmation page](https://anybirdie.github.io/anybirdie.com/booking/confirmation). The page discards query parameters and requests private status. Hosted checkout must return to the initiating origin for browser session recovery. Register each additional HTTPS origin and its exact callback in HyperScheduling before using it for a payment redirect.
 
-An empty array represents a fully unavailable day. A missing file or invalid inventory returns an error. The endpoint only returns the venue, date and available session choices.
+### Tests
+
+- Run `node --test tests/booking.test.cjs` on Node 22+ for offline API tests.
+- With Playwright and Chrome installed, run `node --test tests/booking-browser.cjs`. Set `WEBKIT=1` to run with Playwright WebKit. The suite intercepts all network traffic, including the callback and provider page. It never books live capacity.
+- The previous inventory prototype in `backend/` is independent of the public website. No sample inventory is used if the public service fails.
 
 ## Preview and export
 
-Use a local HTTP server for the source files so the browser can load the availability worker. GitHub Pages serves the same files from the root of `main`. The [previous design](https://github.com/AnyBirdie/anybirdie.com/tree/backup/pre-entrance-redesign) is preserved on a separate branch.
+Use a local HTTP server for layout work. Live requests need a registered origin. GitHub Pages serves the same files from the root of `main`. The [previous design](https://github.com/AnyBirdie/anybirdie.com/tree/backup/pre-entrance-redesign) is preserved on a separate branch.
 
-Run `node scripts/export.mjs` to generate `AnyBirdie.html` in the project root. This standalone copy embeds the images, styles, JavaScript, fonts, and font licenses for offline use. It does not require any installed packages.
+Run `node scripts/export.mjs` to generate `AnyBirdie.html` in the project root. This standalone copy embeds the images, styles, JavaScript, fonts, and font licenses for offline viewing. Live scheduling and checkout require the hosted site and an internet connection.
 
 ## Assets
 

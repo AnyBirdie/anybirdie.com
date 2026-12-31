@@ -4,21 +4,22 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#000000">
-  <meta name="availability-api" content="">
   <meta name="description" content="Welcome to AnyBirdie. Make a booking, discover AnyBirdie or contact support.">
   <title>AnyBirdie</title>
   <link rel="icon" href="assets/entrance/monogram.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="assets/entrance/app-180.png">
   <link rel="manifest" href="app.webmanifest">
   <link rel="stylesheet" href="styles.css?v=support">
-  <link rel="stylesheet" href="booking.css?v=outlet-map">
+  <link rel="stylesheet" href="booking.css?v=live">
   <link rel="stylesheet" href="discover.css?v=shortcuts">
   <link rel="stylesheet" href="support.css?v=1">
   <script src="install.js?v=1" defer></script>
   <script src="script.js?v=support" defer></script>
   <script src="putting.js?v=bay-lights" defer></script>
-  <script src="suite.js?v=1" defer></script>
-  <script src="booking.js?v=outlet-map" defer></script>
+  <script src="booking-config.js?v=live" defer></script>
+  <script src="booking-api.js?v=live" defer></script>
+  <script src="booking.js?v=live" defer></script>
+  <script src="checkout.js?v=live" defer></script>
   <script src="discover.js?v=support" defer></script>
   <script src="support.js?v=1" defer></script>
 </head>
@@ -254,6 +255,7 @@
       <div id="picker-content"></div>
       <button class="round close-picker" aria-label="Close">×</button>
     </dialog>
+    <dialog id="checkout" aria-labelledby="checkout-heading"></dialog>
   </div>
   <div class="home explorer" id="explore" hidden tabindex="-1">
     <header class="explore-header">

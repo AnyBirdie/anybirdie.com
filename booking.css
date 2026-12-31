@@ -337,6 +337,7 @@
   font-weight: 500;
 }
 #timeline h3 span { color: var(--muted); font-size: 12px; }
+#timeline h3[aria-current] { color: var(--accent); }
 .slot { --row-inset: clamp(18px,2vw,30px); position: relative; }
 .row {
   width: 100%;
@@ -577,4 +578,70 @@
   .schedule-head h2 { font-size: 16px; }
   #review { min-height: 32px; }
   #timeline h3 { padding-block: 10px; }
+}
+
+/* Live quotes use the same surfaces and controls as the time picker. */
+.quote-sessions, #checkout .solid, #checkout .secondary { width: 100%; min-height: 46px; }
+.availability-check, .exact, .existing button {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+  margin-top: 18px;
+}
+.existing button, .retry-choice { text-decoration: underline; text-underline-offset: 3px; }
+.existing button { display: block; text-align: left; }
+.exact:empty { display: none; }
+#checkout {
+  width: min(480px, 92vw);
+  max-height: 88dvh;
+  margin: auto;
+  padding: clamp(20px, 4vw, 34px);
+  border: 1px solid var(--line);
+  border-radius: var(--curve);
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: 0 20px 100px #0005;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  animation: popup .25s ease both;
+  user-select: text;
+  overflow-wrap: anywhere;
+}
+#checkout::backdrop { background: #0009; backdrop-filter: blur(7px); }
+#checkout h2 { margin: 0; font-size: 23px; font-weight: 600; line-height: 1.22; letter-spacing: -.025em; outline: none; }
+#checkout p, #checkout small, #checkout .secondary {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+#checkout .attention { color: var(--accent); }
+#checkout .summary-head { margin-top: 14px; }
+#checkout .summary-item { display: grid; gap: 5px; padding: 16px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+#checkout .summary-item small { margin: 0; font-size: 13px; }
+#checkout .summary-item a { color: var(--ink); text-underline-offset: 3px; padding: 6px 0; }
+#checkout label, #checkout .policy { display: block; margin-top: 18px; font-size: 14px; }
+#checkout input:not([type=checkbox]), #checkout textarea {
+  display: block;
+  width: 100%;
+  margin-top: 7px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--card);
+  color: var(--ink);
+  border: 1px solid var(--outline);
+  font: inherit;
+  font-size: 16px;
+  resize: vertical;
+  user-select: text;
+}
+#checkout .policy { border-block: 1px solid var(--line); padding-block: 18px; white-space: pre-line; }
+#checkout .policy label { display: flex; align-items: center; gap: 8px; }
+#checkout input[type=checkbox] { width: 19px; height: 19px; accent-color: var(--ink); }
+#checkout .solid { margin-top: 22px; }
+#checkout .secondary { text-decoration: underline; text-underline-offset: 3px; }
+@media (prefers-reduced-motion: no-preference) {
+  #checkout .working { animation: checkout-pulse 1.2s ease-in-out infinite alternate; }
+  @keyframes checkout-pulse { to { opacity: .45; } }
 }

@@ -1,8 +1,6 @@
 "use strict";
 
-// Only the availability service knows how each bay is scheduled.
-const availabilityEndpoint = document.querySelector('meta[name="availability-api"]').content;
-const preview = !availabilityEndpoint;
+const bookingApi = new BookingAPI(bookingConfig);
 
 const get = selector => document.querySelector(selector);
 const space = get(".booking-space");
@@ -26,7 +24,6 @@ const games = { course: "Course Game", range: "Range" };
 const outlets = new Map();
 let selections, inventory;
 const results = new Map();
-const loadedDays = new Set();
 const dayLoads = new Map();
 
 let venue;
@@ -42,22 +39,28 @@ const moveDay = (day, offset) => new Date(Date.parse(day) + offset * 86400000).t
 const pretty = (day, options = { weekday: "short", day: "numeric", month: "short" }) =>
   new Date(day).toLocaleDateString("en-GB", { ...options, timeZone: "UTC" });
 const dayTitle = day => day === today() ? "Today, " + pretty(day, { day:"numeric", month:"short" }) : pretty(day);
-const displayRange = slot => slot.start + " – " + slot.end;
-const displaySetup = ({ bay, mode, hours, setup }) => hours
-  ? `Suite · ${hours}h · ${setup}` : `Bay ${bay} · ${games[mode]}`;
+// Singapore wall time is UTC+8 year-round. Keep the original UTC instants on cart lines.
+const localStamp = iso => new Date(Date.parse(iso) + 8 * 3600000).toISOString().slice(0, 16);
 const keyFor = (day, start) => day + "/" + start;
-function suiteRange(start, hours) {
-  const end = suiteRules.advance(start, hours);
-  const day = end.slice(0, 10);
-  return start.slice(11) + " – " + end.slice(11) + (start.startsWith(day) ? "" : " · " + pretty(day, { day: "numeric", month: "short" }));
+const lineKey = line => localStamp(line.start_time).replace("T", "/");
+const durationLabel = minutes => [Math.floor(minutes / 60) && Math.floor(minutes / 60) + "h",
+  minutes % 60 && minutes % 60 + "m"].filter(Boolean).join(" ");
+const displaySetup = line => (line.bay === "suite" ? "Suite · " + line.setup : "Bay " + line.bay + " · " + games[line.mode])
+  + " · " + durationLabel(line.minutes);
+function lineRange(line) {
+  const start = localStamp(line.start_time);
+  const end = localStamp(line.end_time);
+  return start.slice(11) + " – " + end.slice(11) +
+    (start.slice(0,10) === end.slice(0,10) ? "" : " · " + pretty(end.slice(0,10), { day: "numeric", month: "short" }));
 }
-const suiteCheck = (key, hours = suiteRules.minimum) =>
-  suiteRules.check(key, hours, inventory, loadedDays, selections, key);
-function selectionKey(key) {
-  if (selections.has(key)) return key;
-  return suiteRules.overlap(key, suiteRules.endKey(key, { slot: inventory.get(key) }), selections);
+function priceLabel({ price_minor, currency }) {
+  const format = new Intl.NumberFormat("en-SG", { style: "currency", currency, currencyDisplay: "code" });
+  return format.format(price_minor / 10 ** format.resolvedOptions().maximumFractionDigits);
 }
-const bayAvailable = (slot, bay) => Array.isArray(slot.bays[bay]) && slot.bays[bay].some(mode => Object.hasOwn(games, mode));
+const cartLines = () => [...selections.values()].sort((a, b) => a.start_time.localeCompare(b.start_time));
+const covering = time => cartLines().filter(line => line.start_time <= time && time < line.end_time);
+const canAdd = option => !BookingAPI.conflicts(option, cartLines());
+const bayAvailable = (slot, bay) => slot.options.some(option => option.bay === bay && canAdd(option));
 const motion = ms => reduced.matches ? 60 : ms;
 const fadeView = (node, from, to, ms) => node.animate([
   { opacity: from }, { opacity: to }
@@ -196,49 +199,15 @@ get("#days").onclick = event => {
   history.replaceState({ booking: page, date, venue }, "");
 };
 
-// Static previews run the example schedule in an isolated worker, including offline.
-function previewDay(location, day, signal) {
-  return new Promise((resolve, reject) => {
-    const worker = new Worker("availability-worker.js?v=suite");
-    const stop = () => {
-      worker.terminate();
-      clearTimeout(timer);
-      signal.removeEventListener("abort", fail);
-    };
-    const fail = () => {
-      stop();
-      reject(new Error("Preview unavailable"));
-    };
-    const timer = setTimeout(fail, 10000);
-    worker.onerror = fail;
-    worker.onmessage = event => { stop(); resolve(event.data); };
-    signal.addEventListener("abort", fail, { once: true });
-    worker.postMessage({ venue: location, date: day });
-  });
-}
-
 async function loadDay(location, day, signal) {
-  let data;
-  if (preview) {
-    data = await previewDay(location, day, signal);
-  } else {
-    const url = new URL(availabilityEndpoint, document.baseURI);
-    url.search = new URLSearchParams({ venue: location, date: day });
-    const response = await fetch(url, {
-      signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]), cache: "no-store"
-    });
-    if (!response.ok) throw new Error("Availability service is unavailable");
-    data = await response.json();
+  const options = await bookingApi.day(location, day, signal);
+  const byStart = new Map();
+  for (const option of options) {
+    const start = localStamp(option.start_time).slice(11);
+    if (!byStart.has(start)) byStart.set(start, { start, time: option.start_time, options: [] });
+    byStart.get(start).options.push(option);
   }
-  if (data.date !== day || data.venue !== location || !Array.isArray(data.slots)) throw new Error("Unexpected day");
-  const clock = /^([01]\d|2[0-3]):[0-5]\d$/;
-  const seen = new Set();
-  return data.slots.filter(slot => {
-    if (!clock.test(slot.start) || !clock.test(slot.end) || !slot.bays || seen.has(slot.start)) throw new Error("Invalid session");
-    seen.add(slot.start);
-    if (Date.parse(day + "T" + slot.start + ":00+08:00") <= Date.now()) return false;
-    return [1, 2].some(bay => bayAvailable(slot, bay));
-  }).sort((a, b) => a.start.localeCompare(b.start));
+  return [...byStart.values()];
 }
 
 function cancelRequest() {
@@ -304,7 +273,8 @@ async function submitDay(push = true) {
   const { signal } = request;
   page = "loading";
   get(".discover").inert = get("footer").inert = true;
-  const result = loadDay(venue, date, signal).catch(() => null);
+  let problem;
+  const result = loadDay(venue, date, signal).catch(error => { problem = error.message; return null; });
   if (!calendar.hidden) {
     calendar.inert = true;
     await fadeView(calendar, 1, 0, 220);
@@ -320,7 +290,7 @@ async function submitDay(push = true) {
   if (!slots) {
     request.abort();
     get(".loader-art").setAttribute("hidden", "");
-    get("#load-message").textContent = "We couldn’t load session times. Please try again.";
+    get("#load-message").textContent = problem || "We couldn’t load session times. Please try again.";
     get("#retry-day").hidden = false;
     return;
   }
@@ -377,7 +347,7 @@ function bayLights(slot, inSuite) {
     `<i class="light-dot bay-${i + 1}${on ? "" : " off"}"></i>`).join("");
   const detail = availability.map((on, i) => (i ? "Right, Bay 2" : "Left, Bay 1") +
     (inSuite ? " in your Suite" : on ? " available" : " unavailable"));
-  button.setAttribute("aria-label", [displayRange(slot), ...detail, "Explain lights"].join(", "));
+  button.setAttribute("aria-label", [slot.start, ...detail, "Explain lights"].join(", "));
   button.setAttribute("aria-expanded", "false");
   button.setAttribute("aria-controls", "bay-tip");
   button.onclick = () => toggleBayTip(button, availability, inSuite);
@@ -386,29 +356,28 @@ function bayLights(slot, inSuite) {
 
 function renderSlot(row) {
   const key = row.dataset.key;
-  const selection = selections.get(selectionKey(key));
   const slot = inventory.get(key);
-  const time = displayRange(slot);
+  const selected = covering(slot.time);
+  const time = slot.start;
   const description = document.createElement("span");
   description.textContent = time;
   let label = dayTitle(key.slice(0, 10)) + ", " + time;
-  if (selection) {
+  if (selected.length) {
     const detail = document.createElement("small");
-    detail.textContent = displaySetup(selection);
+    detail.textContent = selected.map(displaySetup).join(" + ");
     description.append(detail);
     label += ", " + detail.textContent + ", edit session";
-  } else if (suiteCheck(key).end) {
+  } else if (slot.options.some(option => option.bay === "suite" && canAdd(option))) {
     const tag = document.createElement("span");
     tag.className = "suite-tag";
     tag.textContent = "Suite";
     description.append(tag);
     label += ", Suite available";
   }
-  if (row.getAttribute("aria-label") === label) return;
   row.replaceChildren(description);
   row.setAttribute("aria-label", label);
-  row.setAttribute("aria-pressed", Boolean(selection));
-  const lights = bayLights(slot, Boolean(selection?.hours));
+  row.setAttribute("aria-pressed", selected.length > 0);
+  const lights = bayLights(slot, selected.some(line => line.bay === "suite"));
   if (row.nextElementSibling) row.nextElementSibling.replaceWith(lights);
   else row.after(lights);
 }
@@ -418,47 +387,8 @@ function refreshRows() {
   for (const row of timeline.querySelectorAll(".row")) renderSlot(row);
 }
 
-// The picker and timeline share a single request per day. Checking the hour
-// after midnight must not insert an unrelated date into the visible list.
 function storeDay(day, slots) {
-  loadedDays.add(day);
-  for (const key of inventory.keys()) if (key.startsWith(day + "/")) inventory.delete(key);
   for (const slot of slots) inventory.set(keyFor(day, slot.start), slot);
-  let changed = false;
-  for (const [key, choice] of selections) {
-    if (choice.hours) {
-      const end = suiteRules.endKey(key, choice);
-      if (key >= moveDay(day, 1) + "/00:00" || end <= day + "/00:00") continue;
-      // Only one affected hour needs to disappear to invalidate the whole Suite.
-      for (let time = key; time < end; time = suiteRules.advance(time, 1)) {
-        if (!time.startsWith(day + "/")) continue;
-        if (suiteRules.bothBays(time, inventory.get(time))) continue;
-        selections.delete(key);
-        get("#time-zone").textContent = "Availability changed. Your Suite was removed.";
-        changed = true;
-        break;
-      }
-      continue;
-    }
-    if (!key.startsWith(day + "/")) continue;
-    const slot = inventory.get(key);
-    if (slot && bayAvailable(slot, choice.bay) && slot.bays[choice.bay].includes(choice.mode)) {
-      choice.slot = slot;
-    } else {
-      selections.delete(key);
-    }
-    changed = true;
-  }
-  if (changed) {
-    renderSelections();
-    refreshRows();
-  } else {
-    // A new day can make the preceding evening eligible for the three-hour minimum.
-    const previous = moveDay(day, -1);
-    for (const row of timeline.querySelectorAll(`[data-date="${previous}"] .row`)) {
-      if (row.dataset.key.slice(11) >= "21:00") renderSlot(row);
-    }
-  }
   return slots;
 }
 
@@ -488,7 +418,7 @@ function drawDay(section, slots) {
     const row = document.createElement("button");
     row.className = "row";
     row.dataset.key = key;
-    row.onclick = event => chooseSlot(selectionKey(key) || key, event.target.matches(".suite-tag"));
+    row.onclick = event => chooseSlot(key, null, event.target.matches(".suite-tag"));
     const item = document.createElement("div");
     item.className = "slot";
     item.append(row);
@@ -517,9 +447,10 @@ async function addDay(day, first = false, section = null) {
     const keepPosition = anchor && top <= timeline.scrollTop + 1;
     drawDay(section, slots);
     if (keepPosition) timeline.scrollTop += anchor.offsetTop - top;
-  }).catch(() => {
+  }).catch(error => {
     if (signal.aborted) return;
     section.innerHTML = `<h3>${dayTitle(day)}</h3><div class="notice">Couldn’t load this date. <button>Retry</button></div>`;
+    section.querySelector(".notice").firstChild.textContent = error.message + " ";
     section.querySelector("button").onclick = () => addDay(day, false, section);
   });
   results.set(day, pending);
@@ -531,7 +462,8 @@ async function addDay(day, first = false, section = null) {
 async function fillAhead(section) {
   if (!request) return;
   const { signal } = request;
-  while (!signal.aborted && section.isConnected && timeline.clientHeight &&
+  let remaining = 2;
+  while (remaining-- && !signal.aborted && section.isConnected && timeline.clientHeight &&
          timeline.scrollHeight - section.offsetTop < timeline.clientHeight + 120) {
     const last = timeline.lastElementChild;
     await addDay(moveDay(last.dataset.date, 1));
@@ -551,11 +483,11 @@ function trackDay() {
       timeline.scrollTop < 120 && timeline.scrollHeight > timeline.clientHeight) {
     addDay(moveDay(sections[0].dataset.date, -1), true);
   }
-  if (timeline.scrollHeight - timeline.scrollTop - timeline.clientHeight < 150) {
+  if (timeline.scrollHeight > timeline.clientHeight && timeline.scrollHeight - timeline.scrollTop - timeline.clientHeight < 150) {
     const last = sections.at(-1);
     if (!last.hasAttribute("data-ready")) return;
     addDay(moveDay(last.dataset.date, 1)).then(() => {
-      if (last.isConnected && last !== timeline.lastElementChild) trackDay();
+      if (last.isConnected && last !== timeline.lastElementChild && timeline.lastElementChild.querySelector(".row")) trackDay();
     });
   }
 }
@@ -563,11 +495,19 @@ function trackDay() {
 async function jumpToDay(offset) {
   const target = moveDay(focusedDay, offset);
   if (target < today()) return;
+  const active = request;
   await addDay(target, offset < 0);
+  if (request !== active) return;
   const section = timeline.querySelector(`[data-date="${target}"]`);
   if (!section || page !== "times") return;
   await fillAhead(section);
   if (!section.isConnected || page !== "times") return;
+  if (timeline.scrollHeight <= timeline.clientHeight) {
+    focusedDay = target;
+    get("#prev-day").disabled = target <= today();
+    timeline.querySelector("[aria-current]")?.removeAttribute("aria-current");
+    section.querySelector("h3").setAttribute("aria-current", "date");
+  }
   timeline.scrollTo({ top: section.offsetTop, behavior: reduced.matches ? "instant" : "smooth" });
 }
 
@@ -591,11 +531,12 @@ async function switchOutlet(nextVenue) {
   const { signal } = request;
   setSwitching(true);
   get("#time-zone").textContent = "Checking " + labels[nextVenue] + "…";
-  const slots = await loadDay(nextVenue, day, signal).catch(() => null);
+  let problem;
+  const slots = await loadDay(nextVenue, day, signal).catch(error => { problem = error.message; return null; });
   if (signal.aborted) return;
   if (!slots) {
     setSwitching(false);
-    get("#time-zone").textContent = "Couldn’t load " + labels[nextVenue] + ". Try again.";
+    get("#time-zone").textContent = problem + " Select " + labels[nextVenue] + " to retry.";
     return;
   }
   await fadeView(timeline, 1, 0, 150);
@@ -630,7 +571,7 @@ function presentSchedule(slots, switched = false) {
   page = "times";
   request = new AbortController();
   results.clear();
-  loadedDays.clear();
+  inventory.clear();
   dayLoads.clear();
   focusedDay = date;
   home.classList.add("show-times");
@@ -638,7 +579,7 @@ function presentSchedule(slots, switched = false) {
   get("#schedule-title").textContent = labels[venue];
   outletToggle.setAttribute("aria-label", labels[venue] + ", change outlet");
   for (const item of outletOptions.children) item.setAttribute("aria-pressed", item.dataset.outlet === venue);
-  get("#time-zone").textContent = preview ? "Sample times · Singapore" : "Singapore time · SGT";
+  get("#time-zone").textContent = "Singapore time · SGT";
   const section = daySection(date);
   timeline.replaceChildren(section);
   dayLoads.set(date, Promise.resolve(storeDay(date, slots)));
@@ -652,19 +593,26 @@ function presentSchedule(slots, switched = false) {
   (switched ? outletToggle : get("#change-day")).focus({ preventScroll: true });
 }
 
+
 function selectionList() {
   const area = document.createElement("div");
   area.innerHTML = `<div class="summary-head"><h3>Your sessions</h3><span>${selections.size}</span></div>`;
-  for (const key of [...selections.keys()].sort()) {
-    const selection = selections.get(key);
-    const { slot } = selection;
-    const day = key.slice(0,10);
+  for (const line of cartLines()) {
+    const key = line.id;
+    const day = lineKey(line).slice(0,10);
     const item = document.createElement("div");
     item.className = "pick";
-    const range = selection.hours ? suiteRange(key, selection.hours) : displayRange(slot);
-    item.innerHTML = `<button>${dayTitle(day)} · ${range}<small>${displaySetup(selection)}</small></button>
-      <button class="round" aria-label="Remove ${dayTitle(day)} ${slot.start}">×</button>`;
-    item.firstElementChild.onclick = () => chooseSlot(key);
+    const edit = document.createElement("button");
+    edit.textContent = dayTitle(day) + " · " + lineRange(line);
+    const detail = document.createElement("small");
+    detail.textContent = displaySetup(line) + " · " + priceLabel(line);
+    edit.append(detail);
+    edit.onclick = () => chooseSlot(lineKey(line), line.id);
+    const remove = document.createElement("button");
+    remove.className = "round";
+    remove.setAttribute("aria-label", "Remove " + edit.textContent);
+    remove.textContent = "×";
+    item.append(edit, remove);
     item.lastElementChild.onclick = () => {
       updateSelection(key, null);
       if (picker.open) review();
@@ -675,8 +623,18 @@ function selectionList() {
   note.className = "notice";
   note.textContent = selections.size
     ? "Your selections are not reserved."
-    : "Select a time for one bay, or choose Suite for both bays together. Suites start at 3 hours.";
+    : "Select a time for one bay, or choose Suite for both bays together. Prices and durations are shown in the next step.";
   area.append(note);
+  if (selections.size) {
+    const checkout = document.createElement("button");
+    checkout.className = "solid quote-sessions";
+    checkout.textContent = "Review & checkout";
+    checkout.onclick = () => {
+      picker.close();
+      bookingCheckout.start(venue, cartLines());
+    };
+    area.append(checkout);
+  }
   return area;
 }
 
@@ -702,22 +660,10 @@ function review() {
   else if (!picker.open) picker.showModal();
 }
 
-function previousSetup(key) {
-  // Date/time keys sort in timeline order, even when days load out of order.
-  const keys = [...selections.keys()];
-  const above = keys.filter(other => other < key).sort().at(-1);
-  const start = above ?? keys.at(-1);
-  const choice = selections.get(start);
-  if (!choice?.hours) return choice;
-  if (suiteRules.endKey(start, choice) === key && suiteCheck(start, choice.hours + 1).end) {
-    return { ...choice, start };
-  }
-}
-
 const spaceIntros = {
-  1: ["Bay 1", "Your own simulator", "Play a virtual course or work on your swing at the range. Take a seat on the sofa between shots. Bay 2 can be booked separately."],
-  2: ["Bay 2", "The other end of the clubhouse", "Face the opposite screen with your own hitting area and sofa. Choose a course or a range session while Bay 1 stays open to other golfers."],
-  suite: ["Suite", "Both bays, all yours", "Enjoy the whole clubhouse in private. Play golf, sing karaoke, screen a movie, give a presentation or watch F1 together. Start with 3 hours and add an hour at a time."]
+  1: ["Bay 1", "Your own simulator", "Play a virtual course on your own simulator. Take a seat on the sofa between shots. Bay 2 can be booked separately."],
+  2: ["Bay 2", "The other end of the clubhouse", "Face the opposite screen with your own hitting area and sofa. Bay 1 stays open to other golfers."],
+  suite: ["Suite", "Both bays, all yours", "Enjoy the whole clubhouse in private. Play golf, sing karaoke, screen a movie, give a presentation or watch F1 together."]
 };
 
 function spaceOption(id, summary) {
@@ -738,6 +684,10 @@ function spaceOption(id, summary) {
     <strong>${title}</strong><p>${intro}</p>
   </div>`;
   option.querySelector("small").textContent = summary;
+  if (id === 2 && bookingConfig.outlets[venue].services.some(service => service.bay === id && service.mode === "range")) {
+    option.querySelector(".space-intro p").textContent =
+      "Face the opposite screen with your own hitting area and sofa. Choose a course or a range session while Bay 1 stays open to other golfers.";
+  }
   const info = option.querySelector(".space-info");
   const tip = option.querySelector(".space-intro");
   info.onclick = () => {
@@ -773,204 +723,219 @@ picker.addEventListener("cancel", event => {
   }
 });
 
-function chooseSlot(key, preferSuite = false) {
-  const slot = inventory.get(key);
-  if (!slot) return;
-  const current = selections.get(key);
-  const previous = !current && !preferSuite && previousSetup(key);
-  const content = get("#picker-content");
-  const editingSuite = Boolean(current?.hours);
-  const heading = editingSuite ? "Edit Suite" : current ? "Edit session" : previous ? "Add session" : "Choose a space";
-  content.innerHTML = `<h2 id="picker-heading">${heading}</h2>
-    <p>${labels[venue]} · ${dayTitle(key.slice(0,10))} · ${slot.start}</p>
-    <div class="space-options bays"></div><div class="modes"></div>`;
-  const bayList = content.querySelector(".bays");
-  const modes = content.querySelector(".modes");
+let choiceRequest;
+picker.addEventListener("close", () => choiceRequest?.abort());
 
-  function confirm(selection) {
-    const range = selection.hours ? suiteRange(key, selection.hours) : displayRange(slot);
-    updateSelection(key, selection);
-    picker.close();
-    statusText.textContent = "Selected " + range + ", " + displaySetup(selection);
-  }
-
-  function markChoice(bay) {
-    hideSpaceInfo();
-    for (const item of bayList.querySelectorAll(".space-choice")) {
-      item.setAttribute("aria-pressed", item.dataset.bay === String(bay));
-    }
-  }
-
-  function selectBay(bay) {
-    markChoice(bay);
-    modes.innerHTML = '<p class="subhead">How would you like to play?</p><div class="choice-list"></div>';
-    for (const [mode, label] of Object.entries(games)) {
-      if (!slot.bays[bay].includes(mode)) continue;
-      const button = document.createElement("button");
-      button.textContent = label;
-      button.setAttribute("aria-pressed", current?.mode === mode && current.bay === bay);
-      button.onclick = () => confirm({ slot, bay, mode });
-      modes.lastElementChild.append(button);
-    }
-    fadeView(modes, 0, 1, 220);
-  }
-
-  if (!editingSuite) {
-    for (const bay of [1, 2]) {
-      const available = bayAvailable(slot, bay);
-      const option = spaceOption(bay, available ? displayRange(slot) : "Unavailable");
-      const button = option.querySelector(".space-choice");
-      button.disabled = !available;
-      button.onclick = () => selectBay(bay);
-      bayList.append(option);
-    }
-  }
-
-  const suite = spaceOption("suite", "Both bays · 3h min");
-  const suiteButton = suite.querySelector(".space-choice");
-  const suiteSummary = suite.querySelector("small");
+function retryNotice(parent, message, retry) {
   const note = document.createElement("p");
-  note.className = "suite-note";
-  note.setAttribute("role", "status");
-  note.hidden = true;
-  suite.append(note);
-  bayList.append(suite);
-  let hours = current?.hours || suiteRules.minimum;
-  let setup = current?.setup || "Golf";
-  const { signal } = request;
+  note.setAttribute("role", "alert");
+  note.textContent = message + " ";
+  const button = document.createElement("button");
+  button.className = "retry-choice";
+  button.textContent = "Retry";
+  button.onclick = retry;
+  note.append(button);
+  parent.replaceChildren(note);
+}
 
-  function selectSuite() {
-    markChoice("suite");
-    modes.innerHTML = `<div class="suite-duration">
-      <div><strong></strong><span></span></div>
-      <div class="duration-buttons">
-        <button class="round" aria-label="Remove one hour">−</button>
-        <button class="round" aria-label="Add one hour">+</button>
-      </div>
-    </div>
-    <p class="extension-note" role="status" hidden></p>
-    <p class="setup-label" id="setup-label">Preferred setup</p>
-    <div class="setup-options" role="group" aria-labelledby="setup-label"></div>
-    <button class="solid save-suite"></button>`;
-    const [less, more] = modes.querySelectorAll(".duration-buttons button");
-    less.onclick = () => { if (hours > suiteRules.minimum) { hours--; syncSuite(); } };
-    more.onclick = () => { if (suiteCheck(key, hours + 1).end) { hours++; syncSuite(); } };
-    for (const name of ["Golf", "Karaoke", "Movie", "Presentation", "F1"]) {
-      const item = document.createElement("button");
-      item.textContent = name;
-      item.setAttribute("aria-pressed", name === setup);
-      item.onclick = () => {
-        setup = name;
-        for (const other of item.parentNode.children) other.setAttribute("aria-pressed", other === item);
-      };
-      modes.querySelector(".setup-options").append(item);
-    }
-    modes.querySelector(".save-suite").onclick = () => {
-      if (!suiteCheck(key, hours).end) return syncSuite();
-      confirm({ slot, hours, setup });
-    };
-    syncSuite();
-    fadeView(modes, 0, 1, 220);
-  }
+async function chooseSlot(key, editId = null, preferSuite = false) {
+  choiceRequest?.abort();
+  choiceRequest = new AbortController();
+  const signal = AbortSignal.any([request.signal, choiceRequest.signal]);
+  const date = key.slice(0,10);
+  const current = selections.get(editId);
+  const others = cartLines().filter(line => line.id !== editId);
+  const content = get("#picker-content");
+  const time = inventory.get(key)?.time || current?.start_time;
+  if (!time) return;
 
-  // Only fetch another date when the minimum or the next extension needs it.
-  // Failed lookups never count as availability, even if older rows were cached.
-  function syncSuite(failedDay) {
-    const base = suiteCheck(key);
-    const active = suiteButton.getAttribute("aria-pressed") === "true";
-    const duration = active ? suiteCheck(key, hours) : base;
-    const extra = active && duration.end ? suiteCheck(key, hours + 1) : duration;
-    const missing = extra.day;
-    const failed = missing && missing === failedDay;
-    suiteButton.disabled = !base.end;
-    suiteSummary.textContent = base.end ? "Both bays · 3h min" : base.day ? "Checking…" : "Unavailable";
-    note.hidden = Boolean(base.end);
-    note.textContent = base.reason === "conflict" ? "Another selection overlaps the 3-hour minimum."
-      : base.day ? "Checking both bays for the next 3 hours…"
-      : "Both bays must be free for 3 consecutive hours.";
-    const message = active ? modes.querySelector(".extension-note") : note;
-    if (active) {
-      const [less, more] = modes.querySelectorAll(".duration-buttons button");
-      less.disabled = hours <= suiteRules.minimum;
-      more.disabled = !extra.end;
-      modes.querySelector(".suite-duration strong").textContent = hours + " hours";
-      modes.querySelector(".suite-duration span").textContent = suiteRange(key, hours);
-      const save = modes.querySelector(".save-suite");
-      save.disabled = !duration.end;
-      save.textContent = (editingSuite ? "Update Suite" : current ? "Switch to Suite" : "Add Suite") + " · " + hours + "h";
-      message.hidden = Boolean(extra.end) || !base.end;
-      message.textContent = missing ? "Checking the next day…" : !duration.end ? "This duration is no longer available."
-        : extra.reason === "conflict" ? "Another selection starts in the next hour." : "The next hour isn’t available for both bays.";
-    }
-    if (failed) {
-      const error = base.day ? note : message;
-      suiteSummary.textContent = base.day ? "Check times" : "Both bays · 3h min";
-      error.hidden = false;
-      error.textContent = "Couldn’t check the next day. ";
-      const retry = document.createElement("button");
-      retry.textContent = "Retry";
-      retry.onclick = () => syncSuite();
-      error.append(retry);
-    } else if (missing) {
-      const update = errorDay => {
-        if (signal.aborted || !picker.open || !suite.isConnected) return;
-        if (current && !selections.has(key)) {
-          picker.close();
-          get("#time-zone").textContent = "Your selection is no longer available.";
-          return;
-        }
-        syncSuite(errorDay);
-      };
-      ensureDay(missing).then(() => update(), () => update(missing));
-    }
-  }
-  suiteButton.onclick = selectSuite;
-  const preferred = current || previous;
-  const available = slot.bays[preferred?.bay];
-  if (editingSuite || (preferSuite && suiteCheck(key).end)) selectSuite();
-  else {
-    if (preferred && bayAvailable(slot, preferred.bay)) selectBay(preferred.bay);
-    syncSuite();
-  }
-  let repeat;
-  if (previous?.hours) {
-    repeat = document.createElement("button");
-    repeat.className = "solid repeat-setup";
-    repeat.textContent = "Extend Suite by 1 hour";
-    repeat.onclick = () => {
-      const { start, hours, setup } = previous;
-      const choice = selections.get(start);
-      if (!choice || !suiteCheck(start, hours + 1).end) return chooseSlot(key);
-      updateSelection(start, { ...choice, hours: hours + 1 });
-      picker.close();
-      statusText.textContent = `Suite extended to ${slot.end} · ${setup}`;
-    };
-    bayList.before(repeat);
-  } else if (previous) {
-    const hint = document.createElement("p");
-    hint.className = "subhead";
-    if (Array.isArray(available) && available.includes(previous.mode)) {
-      repeat = document.createElement("button");
-      repeat.className = "solid repeat-setup";
-      repeat.textContent = "Use " + displaySetup(previous);
-      repeat.onclick = () => confirm({ slot, bay: previous.bay, mode: previous.mode });
-      bayList.before(repeat);
-      hint.textContent = "Or choose a different setup";
-    } else {
-      hint.textContent = displaySetup(previous) + " is unavailable at this time.";
-    }
-    bayList.before(hint);
-  }
+  content.innerHTML = '<h2 id="picker-heading"></h2><p></p><div class="existing"></div>' +
+    '<div class="availability-check" role="status">Checking sessions…</div>';
+  get("#picker-heading").textContent = current ? "Edit session" : "Choose a space";
+  content.querySelector("p").textContent = labels[venue] + " · " + dayTitle(date) + " · " + key.slice(11);
+  const existing = content.querySelector(".existing");
   if (current) {
     const remove = document.createElement("button");
     remove.className = "remove";
-    remove.textContent = editingSuite ? "Remove Suite" : "Remove session";
-    remove.onclick = () => { updateSelection(key, null); picker.close(); };
+    remove.textContent = "Remove " + displaySetup(current);
+    remove.onclick = () => { updateSelection(editId, null); picker.close(); };
     content.append(remove);
+  } else {
+    for (const line of covering(time)) {
+      const edit = document.createElement("button");
+      edit.textContent = "Edit " + displaySetup(line) + " · " + lineRange(line);
+      edit.onclick = () => chooseSlot(lineKey(line), line.id);
+      existing.append(edit);
+    }
   }
   if (!picker.open) picker.showModal();
   picker.scrollTop = 0;
-  (repeat || bayList.querySelector('[aria-pressed="true"]') || bayList.querySelector(".space-choice:enabled"))?.focus({ preventScroll: true });
+  const checking = content.querySelector(".availability-check");
+  if (others.length >= 20) {
+    checking.textContent = "One checkout can include up to 20 sessions.";
+    return;
+  }
+
+  let options;
+  try {
+    const result = await bookingApi.search(venue, date, others, signal);
+    if (signal.aborted || !picker.open) return;
+    const slot = inventory.get(key);
+    options = result.filter(item => item.start_time === time &&
+      (!slot || slot.options.some(option => option.service_id === item.service_id)));
+  } catch (error) {
+    if (!signal.aborted) retryNotice(checking, error.message, () => chooseSlot(key, editId, preferSuite));
+    return;
+  }
+  if (!options.length) {
+    checking.textContent = "No further sessions are available at this time. Edit a selection or choose another start.";
+    return;
+  }
+
+  checking.outerHTML = '<div class="space-options bays"></div><div class="modes"></div>';
+  const bays = content.querySelector(".bays");
+  const modes = content.querySelector(".modes");
+  let durationRequest;
+  let setup = current?.setup || "Golf";
+
+  function mark(bay) {
+    durationRequest?.abort();
+    hideSpaceInfo();
+    for (const item of bays.querySelectorAll(".space-choice")) {
+      item.setAttribute("aria-pressed", item.dataset.bay === String(bay));
+    }
+    modes.replaceChildren();
+  }
+
+  function selectBay(bay, preferred) {
+    mark(bay);
+    const items = options.filter(option => option.bay === bay);
+    if (bay === "suite") return selectMode(items[0], preferred);
+    modes.innerHTML = '<p class="subhead">How would you like to play?</p><div class="choice-list"></div>';
+    for (const option of items) {
+      const button = document.createElement("button");
+      button.textContent = games[option.mode];
+      button.dataset.mode = option.mode;
+      button.setAttribute("aria-pressed", "false");
+      button.onclick = () => selectMode(option);
+      modes.lastElementChild.append(button);
+    }
+    if (preferred) selectMode(items.find(item => item.service_id === preferred.service_id), preferred);
+    fadeView(modes, 0, 1, 180);
+  }
+
+  function selectMode(option, preferred, quick = false) {
+    for (const button of modes.querySelectorAll("[data-mode]")) {
+      button.setAttribute("aria-pressed", button.dataset.mode === option.mode);
+    }
+    modes.querySelector(".duration")?.remove();
+    const panel = document.createElement("div");
+    panel.className = "duration";
+    panel.innerHTML = '<div class="suite-duration"><div><strong></strong><span></span></div>' +
+      '<div class="duration-buttons"><button class="round" aria-label="Shorter session">−</button>' +
+      '<button class="round" aria-label="Longer session">+</button></div></div>' +
+      '<div class="exact" role="status"></div><button class="solid save-suite"></button>';
+    modes.append(panel);
+    const save = panel.querySelector(".save-suite");
+    const exact = panel.querySelector(".exact");
+    const [less, more] = panel.querySelectorAll(".duration-buttons button");
+    const { min, max, step } = option;
+    let minutes = preferred?.minutes || min;
+    if ((max && minutes > max) || minutes < min || (minutes !== min && (!step || (minutes - min) % step))) {
+      minutes = min;
+      quick = false;
+    }
+    if (option.bay === "suite") {
+      const group = document.createElement("div");
+      group.innerHTML = '<p class="setup-label" id="setup-label">Preferred setup</p>' +
+        '<div class="setup-options" role="group" aria-labelledby="setup-label"></div>';
+      for (const name of ["Golf", "Karaoke", "Movie", "Presentation", "F1"]) {
+        const button = document.createElement("button");
+        button.textContent = name;
+        button.setAttribute("aria-pressed", name === setup);
+        button.onclick = () => {
+          setup = name;
+          for (const other of button.parentNode.children) other.setAttribute("aria-pressed", button === other);
+        };
+        group.lastElementChild.append(button);
+      }
+      save.before(group);
+    }
+
+    async function check(autoSave = false) {
+      durationRequest?.abort();
+      durationRequest = new AbortController();
+      const active = AbortSignal.any([signal, durationRequest.signal]);
+      less.disabled = !step || minutes <= min;
+      more.disabled = !step || (max != null && minutes + step > max);
+      panel.querySelector(".duration-buttons").hidden = !step || max === min;
+      panel.querySelector("strong").textContent = durationLabel(minutes);
+      panel.querySelector("span").textContent = "";
+      save.disabled = true;
+      save.textContent = "Checking price…";
+      exact.replaceChildren();
+      try {
+        const choice = await bookingApi.duration(venue, date, option, minutes, others, active);
+        if (active.aborted || !picker.open) return;
+        if (!choice) {
+          save.textContent = "Duration unavailable";
+          exact.textContent = "Try a different duration or start time.";
+          return;
+        }
+        panel.querySelector("span").textContent = lineRange(choice);
+        save.textContent = (current ? "Update" : "Add session") + " · " + priceLabel(choice);
+        save.disabled = false;
+        save.onclick = () => {
+          if (active.aborted || !picker.open) return;
+          const line = { ...choice, id: editId || crypto.randomUUID() };
+          if (choice.bay === "suite") line.setup = setup;
+          updateSelection(line.id, line);
+          picker.close();
+          statusText.textContent = "Selected " + lineRange(line) + ", " + displaySetup(line);
+        };
+        if (autoSave && preferred.price_minor === choice.price_minor && preferred.currency === choice.currency) save.click();
+      } catch (error) {
+        if (active.aborted) return;
+        save.textContent = "Price unavailable";
+        retryNotice(exact, error.message, () => check());
+      }
+    }
+    less.onclick = () => { minutes -= step; check(); };
+    more.onclick = () => { minutes += step; check(); };
+    check(quick);
+    panel.scrollIntoView({ block: "nearest" });
+  }
+
+  for (const bay of [1, 2, "suite"]) {
+    const available = options.filter(item => item.bay === bay);
+    const summary = available.length ? (bay === "suite" ? "Both bays · " : "") +
+      "From " + durationLabel(Math.min(...available.map(item => item.min))) : "Unavailable";
+    const element = spaceOption(bay, summary);
+    const choice = element.querySelector(".space-choice");
+    choice.disabled = !available.length;
+    choice.onclick = () => selectBay(bay);
+    bays.append(element);
+  }
+
+  const previous = others.filter(line => line.start_time < time).at(-1);
+  const preferred = current || previous;
+  const similar = options.find(item => item.service_id === preferred?.service_id);
+  if (preferSuite && options.some(item => item.bay === "suite")) selectBay("suite");
+  else if (similar) {
+    if (preferred.setup) setup = preferred.setup;
+    if (current) selectBay(current.bay, current);
+    else if (!similar.max || preferred.minutes <= similar.max) {
+      const repeat = document.createElement("button");
+      repeat.className = "solid repeat-setup";
+      repeat.textContent = "Use " + displaySetup(previous);
+      repeat.onclick = () => {
+        mark(similar.bay);
+        selectMode(similar, previous, true);
+      };
+      bays.before(repeat);
+    }
+  }
+  fadeView(bays, 0, 1, 180);
 }
 
 timeline.addEventListener("scroll", trackDay, { passive: true });

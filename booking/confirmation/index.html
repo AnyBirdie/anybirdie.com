@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Check your booking · AnyBirdie</title>
+<style>body{background:#000;color:#fff;font:16px system-ui;padding:8vw}a{color:inherit}</style>
+<p>Checking your booking…</p>
+<script>
+  // Both checkout outcomes land here. Discard all parameters before loading the site.
+  location.replace(location.pathname.replace(/booking\/confirmation(?:\/index\.html|\/)?$/, "") + "#confirmation");
+</script>
+<noscript>Enable JavaScript and return to your original booking tab to check your reservation.</noscript>
+</html>
