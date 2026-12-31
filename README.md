@@ -12,6 +12,10 @@ The booking card opens Katong and Kitchener in place. Choose a location, select 
 
 Blue indicates Bay 1 and green indicates Bay 2. A hollow light means that bay is unavailable. Tap the lights for details or select the time to choose a bay and mode. When adding another time, reuse the setup from the closest earlier selection if available, or choose a different one. Tap a selected time to edit or remove it. Use Back or Escape to return.
 
+A Suite includes both bays at one outlet. Each eligible start has three consecutive hours available on both bays. Use the duration controls to add or remove whole hours, or choose the next time to extend by an hour. The minimum stays at three hours. Tap any covered time to edit the entire selection. The setup preference can be Golf, Karaoke, Movie, Presentation or F1. Each space has an information button in the time picker.
+
+Run `node --test backend/*.test.mjs` to check the availability service and Suite rules. The client checks both dates for overnight selections. A future booking service must recheck availability and reserve both bays for all covered hours in one transaction.
+
 GitHub Pages and the standalone file show **sample times**. Nothing is booked or held. The support destination remains a blank preview.
 
 ## Discover

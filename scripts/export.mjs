@@ -23,7 +23,7 @@ const html = inlineAssets(source("index.html")
   .replace(/<link rel="stylesheet" href="([\w-]+\.css)[^"]*">/g, (_, file) =>
     `<style>\n${source(file)}</style>`)
   .replace(/\s*<script src="([\w-]+\.js)[^"]*" defer><\/script>/g, (_, file) => {
-    const script = source(file).replace('"availability-worker.js?v=sessions"', () =>
+    const script = source(file).replace(/"availability-worker\.js\?v=[\w-]+"/, () =>
       JSON.stringify("data:text/javascript;base64," + Buffer.from(source("availability-worker.js")).toString("base64")));
     scripts.push(`<script>\n${inlineAssets(script)}</script>`);
     return "";

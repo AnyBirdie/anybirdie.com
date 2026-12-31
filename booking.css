@@ -313,6 +313,14 @@
   gap: 3px 12px;
 }
 .row small { color: var(--muted); font-size: 13px; letter-spacing: 0; }
+.row .suite-tag {
+  color: var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  border-radius: 20px;
+  padding: 4px 10px;
+  font-size: 12px;
+  letter-spacing: 0;
+}
 .bay-lights {
   position: absolute;
   right: calc(var(--row-inset) + 30px);
@@ -403,6 +411,72 @@
 #picker .subhead { margin: 26px 0 -10px; }
 .repeat-setup { width: 100%; margin-top: 22px; }
 .remove { margin-top: 24px; color: var(--muted); text-decoration: underline; font-size: 14px; }
+.space-options { display: grid; gap: 9px; margin-top: 20px; }
+.space-line, .space-choice, .space-name, .space-dots, .suite-duration, .duration-buttons, .setup-options {
+  display: flex;
+  align-items: center;
+}
+.space-line {
+  border: 1px solid var(--outline);
+  border-radius: 16px;
+  transition: background .2s, border-color .2s;
+}
+.space-line:has([aria-pressed=true]) { border-color: var(--accent); background: var(--surface); }
+.space-choice {
+  flex: 1;
+  justify-content: space-between;
+  gap: 6px;
+  text-align: left;
+  min-height: 53px;
+  padding: 8px 5px 8px 14px;
+  border-radius: 15px;
+  font-size: 15px;
+}
+.space-name { gap: 8px; white-space: nowrap; }
+.space-choice small, .suite-duration span { color: var(--muted); font-size: 13px; }
+.space-choice small { text-align: right; }
+#picker .space-choice:disabled { opacity: .65; }
+.space-dots { width: 20px; gap: 4px; justify-content: center; }
+.space-dots .light-dot { width: 8px; height: 8px; }
+.space-choice:disabled .light-dot { background: none; box-shadow: none; border: 1px solid currentColor; }
+.space-info {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: var(--muted);
+}
+.space-info svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.55; stroke-linecap: round; }
+.space-info[aria-expanded=true], .space-info:hover { color: var(--ink); }
+.space-info[aria-expanded=true] svg { fill: var(--ink); }
+.space-info[aria-expanded=true] path { stroke: var(--paper); }
+.space-intro {
+  margin-top: 7px;
+  padding: 16px 18px;
+  border-radius: 16px;
+  background: var(--surface);
+  font-size: 15px;
+  line-height: 1.35;
+}
+.space-intro strong, .suite-duration strong { font-weight: 600; }
+#picker .space-intro p { margin-top: 5px; }
+.suite-duration { margin: 20px 0 0; justify-content: space-between; gap: 10px; }
+.suite-duration span { display: block; margin-top: 4px; line-height: 1.35; }
+.duration-buttons { gap: 9px; }
+.duration-buttons .round { width: 40px; height: 40px; }
+#picker .suite-note, #picker .extension-note { font-size: 13px; }
+.suite-note button, .extension-note button { color: var(--ink); text-decoration: underline; }
+#picker .setup-label { margin-top: 18px; }
+.setup-options { gap: 7px; flex-wrap: wrap; margin-top: 8px; }
+.setup-options button { font-size: 13px; min-height: 36px; border-radius: 22px; border: 1px solid var(--outline); padding: 6px 13px; }
+.setup-options button[aria-pressed=true] { background: var(--ink); color: var(--paper); }
+.save-suite { margin-top: 20px; width: 100%; min-height: 45px; }
+#picker:has(.save-suite) .remove { display: block; margin: 18px auto 0; }
+@media (hover:hover) {
+  .space-line:has(.space-choice:enabled:hover), .setup-options button[aria-pressed=false]:hover { background: var(--surface); }
+}
 @media (hover:hover) {
   .round:not(:disabled):hover, .choice-list button:not([aria-pressed=true]):hover, .row:hover,
   #days button:not(:disabled, [aria-pressed=true]):hover { background: var(--surface); }
@@ -431,6 +505,7 @@
 }
 @media (max-width: 460px) {
   .row > span { align-items: flex-start; flex-direction: column; }
+  .row > span:has(.suite-tag) { flex-direction: row; align-items: center; gap: 5px; }
   #outlet-toggle { gap: 5px; }
   #outlet-toggle svg { width: 15px; }
 }
@@ -442,6 +517,12 @@
   .slot { --row-inset: 8px; }
   .row > span { padding-right: 42px; }
   .bay-lights { right: calc(var(--row-inset) + 32px); gap: 6px; width: 42px; }
+}
+@media (max-width: 360px) {
+  .space-choice { padding-left: 9px; flex-direction: column; justify-content: center; align-items: flex-start; gap: 3px; font-size: 14px; }
+  .space-choice small { padding-left: 28px; font-size: 12px; text-align: left; }
+  .suite-duration { flex-wrap: wrap; }
+  .row .suite-tag { font-size: 11px; padding: 3px 8px; }
 }
 @media(max-height:500px) {
   #schedule { gap: 6px; padding-bottom: 6px; }

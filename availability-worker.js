@@ -33,7 +33,9 @@ if (typeof self !== "undefined") {
       for (const bay of [1, 2]) {
         records.push({
           start: time(hour), end: time(hour + 1), bay, modes: ["course", "range"],
-          available: index % 7 !== 0 && index % (bay === 1 ? 5 : 4) !== 0
+          // Leave extended windows for trying a private Suite, including overnight.
+          available: (hour >= 10 && hour < 16) || hour >= 22 || hour < 2 ||
+            (index % 7 !== 0 && index % (bay === 1 ? 5 : 4) !== 0)
         });
       }
     }

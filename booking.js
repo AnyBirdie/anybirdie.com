@@ -20,6 +20,8 @@ const games = { course: "Course Game", range: "Range" };
 const outlets = new Map();
 let selections, inventory;
 const results = new Map();
+const loadedDays = new Set();
+const dayLoads = new Map();
 
 let venue;
 let date;
@@ -35,8 +37,20 @@ const pretty = (day, options = { weekday: "short", day: "numeric", month: "short
   new Date(day).toLocaleDateString("en-GB", { ...options, timeZone: "UTC" });
 const dayTitle = day => day === today() ? "Today, " + pretty(day, { day:"numeric", month:"short" }) : pretty(day);
 const displayRange = slot => slot.start + " – " + slot.end;
-const displaySetup = ({ bay, mode }) => `Bay ${bay} · ${games[mode]}`;
+const displaySetup = ({ bay, mode, hours, setup }) => hours
+  ? `Suite · ${hours}h · ${setup}` : `Bay ${bay} · ${games[mode]}`;
 const keyFor = (day, start) => day + "/" + start;
+function suiteRange(start, hours) {
+  const end = suiteRules.advance(start, hours);
+  const day = end.slice(0, 10);
+  return start.slice(11) + " – " + end.slice(11) + (start.startsWith(day) ? "" : " · " + pretty(day, { day: "numeric", month: "short" }));
+}
+const suiteCheck = (key, hours = suiteRules.minimum) =>
+  suiteRules.check(key, hours, inventory, loadedDays, selections, key);
+function selectionKey(key) {
+  if (selections.has(key)) return key;
+  return suiteRules.overlap(key, suiteRules.endKey(key, { slot: inventory.get(key) }), selections);
+}
 const bayAvailable = (slot, bay) => Array.isArray(slot.bays[bay]) && slot.bays[bay].some(mode => Object.hasOwn(games, mode));
 const motion = ms => reduced.matches ? 60 : ms;
 const fadeView = (node, from, to, ms) => node.animate([
@@ -173,7 +187,7 @@ get("#days").onclick = event => {
 // Static previews run the example schedule in an isolated worker, including offline.
 function previewDay(location, day, signal) {
   return new Promise((resolve, reject) => {
-    const worker = new Worker("availability-worker.js?v=sessions");
+    const worker = new Worker("availability-worker.js?v=suite");
     const stop = () => {
       worker.terminate();
       clearTimeout(timer);
@@ -324,7 +338,7 @@ function hideBayTip() {
   bayTip.hidden = true;
 }
 
-function toggleBayTip(button, availability) {
+function toggleBayTip(button, availability, inSuite) {
   const close = button === tipButton;
   hideBayTip();
   if (close) return;
@@ -332,7 +346,7 @@ function toggleBayTip(button, availability) {
   button.setAttribute("aria-expanded", "true");
   bayTip.innerHTML = availability.map((available, index) =>
     `<div><i class="light-dot bay-${index + 1}"></i>${index ? "Green" : "Blue"} means Bay ${index + 1}<span>${available ? "Available" : "Unavailable"}</span></div>`
-  ).join("") + "<small>Hollow lights mean unavailable.</small>";
+  ).join("") + (inSuite ? "<small>Both bays are included in your Suite selection.</small>" : "<small>Hollow lights mean unavailable.</small>");
   bayTip.hidden = false;
   const box = button.getBoundingClientRect();
   const left = Math.min(box.right - bayTip.offsetWidth, innerWidth - bayTip.offsetWidth - 12);
@@ -341,8 +355,9 @@ function toggleBayTip(button, availability) {
     ? box.top - bayTip.offsetHeight - 4 : box.bottom + 4) + "px";
 }
 
-function bayLights(slot) {
+function bayLights(slot, inSuite) {
   const availability = [1, 2].map(bay => bayAvailable(slot, bay));
+  if (inSuite) availability.fill(false);
   const button = document.createElement("button");
   button.className = "bay-lights";
   button.innerHTML = availability.map((on, i) =>
@@ -351,14 +366,15 @@ function bayLights(slot) {
   button.setAttribute("aria-label", [displayRange(slot), ...detail, "Explain lights"].join(", "));
   button.setAttribute("aria-expanded", "false");
   button.setAttribute("aria-controls", "bay-tip");
-  button.onclick = () => toggleBayTip(button, availability);
+  button.onclick = () => toggleBayTip(button, availability, inSuite);
   return button;
 }
 
 function renderSlot(row) {
   const key = row.dataset.key;
-  const selection = selections.get(key);
-  const time = displayRange(inventory.get(key));
+  const selection = selections.get(selectionKey(key));
+  const slot = inventory.get(key);
+  const time = displayRange(slot);
   const description = document.createElement("span");
   description.textContent = time;
   let label = dayTitle(key.slice(0, 10)) + ", " + time;
@@ -367,19 +383,51 @@ function renderSlot(row) {
     detail.textContent = displaySetup(selection);
     description.append(detail);
     label += ", " + detail.textContent + ", edit session";
+  } else if (suiteCheck(key).end) {
+    const tag = document.createElement("span");
+    tag.className = "suite-tag";
+    tag.textContent = "Suite";
+    description.append(tag);
+    label += ", Suite available";
   }
+  if (row.getAttribute("aria-label") === label) return;
   row.replaceChildren(description);
   row.setAttribute("aria-label", label);
   row.setAttribute("aria-pressed", Boolean(selection));
+  const lights = bayLights(slot, Boolean(selection?.hours));
+  if (row.nextElementSibling) row.nextElementSibling.replaceWith(lights);
+  else row.after(lights);
 }
 
-function drawDay(section, slots) {
-  const day = section.dataset.date;
-  // Recheck restored choices against the latest inventory for this outlet.
+function refreshRows() {
+  hideBayTip();
+  for (const row of timeline.querySelectorAll(".row")) renderSlot(row);
+}
+
+// The picker and timeline share a single request per day. Checking the hour
+// after midnight must not insert an unrelated date into the visible list.
+function storeDay(day, slots) {
+  loadedDays.add(day);
+  for (const key of inventory.keys()) if (key.startsWith(day + "/")) inventory.delete(key);
+  for (const slot of slots) inventory.set(keyFor(day, slot.start), slot);
   let changed = false;
   for (const [key, choice] of selections) {
+    if (choice.hours) {
+      const end = suiteRules.endKey(key, choice);
+      if (key >= moveDay(day, 1) + "/00:00" || end <= day + "/00:00") continue;
+      // Only one affected hour needs to disappear to invalidate the whole Suite.
+      for (let time = key; time < end; time = suiteRules.advance(time, 1)) {
+        if (!time.startsWith(day + "/")) continue;
+        if (suiteRules.bothBays(time, inventory.get(time))) continue;
+        selections.delete(key);
+        get("#time-zone").textContent = "Availability changed. Your Suite was removed.";
+        changed = true;
+        break;
+      }
+      continue;
+    }
     if (!key.startsWith(day + "/")) continue;
-    const slot = slots.find(item => item.start === choice.slot.start);
+    const slot = inventory.get(key);
     if (slot && bayAvailable(slot, choice.bay) && slot.bays[choice.bay].includes(choice.mode)) {
       choice.slot = slot;
     } else {
@@ -387,7 +435,34 @@ function drawDay(section, slots) {
     }
     changed = true;
   }
-  if (changed) renderSelections();
+  if (changed) {
+    renderSelections();
+    refreshRows();
+  } else {
+    // A new day can make the preceding evening eligible for the three-hour minimum.
+    const previous = moveDay(day, -1);
+    for (const row of timeline.querySelectorAll(`[data-date="${previous}"] .row`)) {
+      if (row.dataset.key.slice(11) >= "21:00") renderSlot(row);
+    }
+  }
+  return slots;
+}
+
+function ensureDay(day) {
+  if (dayLoads.has(day)) return dayLoads.get(day);
+  const { signal } = request;
+  const pending = loadDay(venue, day, signal).then(slots => {
+    if (!signal.aborted) return storeDay(day, slots);
+  }).catch(error => {
+    if (!signal.aborted) dayLoads.delete(day);
+    throw error;
+  });
+  dayLoads.set(day, pending);
+  return pending;
+}
+
+function drawDay(section, slots) {
+  const day = section.dataset.date;
   section.replaceChildren();
   const heading = document.createElement("h3");
   const count = slots.length ? slots.length + (slots.length === 1 ? " time" : " times") : "No times left";
@@ -396,15 +471,14 @@ function drawDay(section, slots) {
   section.dataset.ready = "";
   for (const slot of slots) {
     const key = keyFor(day, slot.start);
-    inventory.set(key, slot);
     const row = document.createElement("button");
     row.className = "row";
     row.dataset.key = key;
-    renderSlot(row);
-    row.onclick = () => chooseSlot(key);
+    row.onclick = event => chooseSlot(selectionKey(key) || key, event.target.matches(".suite-tag"));
     const item = document.createElement("div");
     item.className = "slot";
-    item.append(row, bayLights(slot));
+    item.append(row);
+    renderSlot(row);
     section.append(item);
   }
 }
@@ -421,7 +495,7 @@ async function addDay(day, first = false, section = null) {
   }
   if (prev) timeline.scrollTop += prev.offsetTop - before;
   const { signal } = request;
-  const pending = loadDay(venue, day, signal).then(slots => {
+  const pending = ensureDay(day).then(slots => {
     if (signal.aborted) return;
     // Inserting the previous day's rows should never move the day being read.
     const anchor = section.nextElementSibling;
@@ -542,6 +616,8 @@ function presentSchedule(slots, switched = false) {
   page = "times";
   request = new AbortController();
   results.clear();
+  loadedDays.clear();
+  dayLoads.clear();
   focusedDay = date;
   home.classList.add("show-times");
   schedule.hidden = false;
@@ -551,6 +627,7 @@ function presentSchedule(slots, switched = false) {
   get("#time-zone").textContent = preview ? "Sample times · Singapore" : "Singapore time · SGT";
   const section = daySection(date);
   timeline.replaceChildren(section);
+  dayLoads.set(date, Promise.resolve(storeDay(date, slots)));
   drawDay(section, slots);
   results.set(date, Promise.resolve());
   timeline.scrollTop = 0;
@@ -570,7 +647,8 @@ function selectionList() {
     const day = key.slice(0,10);
     const item = document.createElement("div");
     item.className = "pick";
-    item.innerHTML = `<button>${dayTitle(day)} · ${displayRange(slot)}<small>${displaySetup(selection)}</small></button>
+    const range = selection.hours ? suiteRange(key, selection.hours) : displayRange(slot);
+    item.innerHTML = `<button>${dayTitle(day)} · ${range}<small>${displaySetup(selection)}</small></button>
       <button class="round" aria-label="Remove ${dayTitle(day)} ${slot.start}">×</button>`;
     item.firstElementChild.onclick = () => chooseSlot(key);
     item.lastElementChild.onclick = () => {
@@ -583,7 +661,7 @@ function selectionList() {
   note.className = "notice";
   note.textContent = selections.size
     ? "Your selections are not reserved."
-    : "Select a time, then choose a bay and how you’d like to play. You can add more than one session.";
+    : "Select a time for one bay, or choose Suite for both bays together. Suites start at 3 hours.";
   area.append(note);
   return area;
 }
@@ -597,14 +675,14 @@ function renderSelections() {
 function updateSelection(key, selection) {
   if (selection) selections.set(key, selection);
   else selections.delete(key);
-  const row = timeline.querySelector(`[data-key="${key}"]`);
-  if (row) renderSlot(row);
+  refreshRows();
   renderSelections();
 }
 
 function review() {
   const content = get("#picker-content");
   content.replaceChildren(selectionList());
+  picker.scrollTop = 0;
   content.querySelector("h3").id = "picker-heading";
   if (!selections.size) picker.close();
   else if (!picker.open) picker.showModal();
@@ -614,66 +692,256 @@ function previousSetup(key) {
   // Date/time keys sort in timeline order, even when days load out of order.
   const keys = [...selections.keys()];
   const above = keys.filter(other => other < key).sort().at(-1);
-  return selections.get(above ?? keys.at(-1));
+  const start = above ?? keys.at(-1);
+  const choice = selections.get(start);
+  if (!choice?.hours) return choice;
+  if (suiteRules.endKey(start, choice) === key && suiteCheck(start, choice.hours + 1).end) {
+    return { ...choice, start };
+  }
 }
 
-function chooseSlot(key) {
+const spaceIntros = {
+  1: ["Bay 1", "Your own simulator", "Play a virtual course or work on your swing at the range. Take a seat on the sofa between shots. Bay 2 can be booked separately."],
+  2: ["Bay 2", "The other end of the clubhouse", "Face the opposite screen with your own hitting area and sofa. Choose a course or a range session while Bay 1 stays open to other golfers."],
+  suite: ["Suite", "Both bays, all yours", "Enjoy the whole clubhouse in private. Play golf, sing karaoke, screen a movie, give a presentation or watch F1 together. Start with 3 hours and add an hour at a time."]
+};
+
+function spaceOption(id, summary) {
+  const [name, title, intro] = spaceIntros[id];
+  const option = document.createElement("div");
+  option.className = "space-option";
+  const dots = id === "suite" ? [1, 2] : [id];
+  option.innerHTML = `<div class="space-line">
+    <button class="space-choice" data-bay="${id}" aria-pressed="false">
+      <span class="space-name"><span class="space-dots" aria-hidden="true">${dots.map(bay => `<i class="light-dot bay-${bay}"></i>`).join("")}</span>${name}</span>
+      <small></small>
+    </button>
+    <button class="space-info" aria-label="About ${name}" aria-expanded="false" aria-controls="about-${id}">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.4"/></svg>
+    </button>
+  </div>
+  <div class="space-intro" id="about-${id}" role="tooltip" hidden>
+    <strong>${title}</strong><p>${intro}</p>
+  </div>`;
+  option.querySelector("small").textContent = summary;
+  const info = option.querySelector(".space-info");
+  const tip = option.querySelector(".space-intro");
+  info.onclick = () => {
+    const open = tip.hidden;
+    hideSpaceInfo();
+    if (open) {
+      info.setAttribute("aria-expanded", "true");
+      tip.hidden = false;
+      tip.scrollIntoView({ block: "nearest" });
+      fadeView(tip, 0, 1, 180);
+    }
+  };
+  return option;
+}
+
+function hideSpaceInfo() {
+  const info = picker.querySelector('.space-info[aria-expanded="true"]');
+  if (info) {
+    info.setAttribute("aria-expanded", "false");
+    get("#" + info.getAttribute("aria-controls")).hidden = true;
+  }
+  return info;
+}
+
+picker.addEventListener("click", event => {
+  if (!event.target.closest(".space-info, .space-intro")) hideSpaceInfo();
+});
+picker.addEventListener("cancel", event => {
+  const info = hideSpaceInfo();
+  if (info) {
+    event.preventDefault();
+    info.focus();
+  }
+});
+
+function chooseSlot(key, preferSuite = false) {
   const slot = inventory.get(key);
   if (!slot) return;
   const current = selections.get(key);
-  const previous = !current && previousSetup(key);
+  const previous = !current && !preferSuite && previousSetup(key);
   const content = get("#picker-content");
-  content.innerHTML = `<h2 id="picker-heading">${current ? "Edit session" : previous ? "Add session" : "Choose a bay"}</h2>
-    <p>${labels[venue]} · ${dayTitle(key.slice(0,10))} · ${displayRange(slot)}</p>
-    <div class="choice-list bays"></div><div class="modes"></div>`;
+  const editingSuite = Boolean(current?.hours);
+  const heading = editingSuite ? "Edit Suite" : current ? "Edit session" : previous ? "Add session" : "Choose a space";
+  content.innerHTML = `<h2 id="picker-heading">${heading}</h2>
+    <p>${labels[venue]} · ${dayTitle(key.slice(0,10))} · ${slot.start}</p>
+    <div class="space-options bays"></div><div class="modes"></div>`;
   const bayList = content.querySelector(".bays");
   const modes = content.querySelector(".modes");
 
-  function confirmSlot(bay, mode) {
-    const selection = { slot, bay, mode };
+  function confirm(selection) {
+    const range = selection.hours ? suiteRange(key, selection.hours) : displayRange(slot);
     updateSelection(key, selection);
     picker.close();
-    statusText.textContent = "Selected " + displayRange(slot) + ", " + displaySetup(selection);
+    statusText.textContent = "Selected " + range + ", " + displaySetup(selection);
+  }
+
+  function markChoice(bay) {
+    hideSpaceInfo();
+    for (const item of bayList.querySelectorAll(".space-choice")) {
+      item.setAttribute("aria-pressed", item.dataset.bay === String(bay));
+    }
   }
 
   function selectBay(bay) {
-    for (const item of bayList.children) item.setAttribute("aria-pressed", item.dataset.bay === String(bay));
+    markChoice(bay);
     modes.innerHTML = '<p class="subhead">How would you like to play?</p><div class="choice-list"></div>';
     for (const [mode, label] of Object.entries(games)) {
       if (!slot.bays[bay].includes(mode)) continue;
       const button = document.createElement("button");
       button.textContent = label;
       button.setAttribute("aria-pressed", current?.mode === mode && current.bay === bay);
-      button.onclick = () => confirmSlot(bay, mode);
+      button.onclick = () => confirm({ slot, bay, mode });
       modes.lastElementChild.append(button);
     }
     fadeView(modes, 0, 1, 220);
   }
 
-  for (const bay of [1, 2]) {
-    if (!bayAvailable(slot, bay)) continue;
-    const button = document.createElement("button");
-    button.textContent = "Bay " + bay;
-    button.dataset.bay = bay;
-    button.onclick = () => selectBay(bay);
-    bayList.append(button);
+  if (!editingSuite) {
+    for (const bay of [1, 2]) {
+      const available = bayAvailable(slot, bay);
+      const option = spaceOption(bay, available ? displayRange(slot) : "Unavailable");
+      const button = option.querySelector(".space-choice");
+      button.disabled = !available;
+      button.onclick = () => selectBay(bay);
+      bayList.append(option);
+    }
   }
+
+  const suite = spaceOption("suite", "Both bays · 3h min");
+  const suiteButton = suite.querySelector(".space-choice");
+  const suiteSummary = suite.querySelector("small");
+  const note = document.createElement("p");
+  note.className = "suite-note";
+  note.setAttribute("role", "status");
+  note.hidden = true;
+  suite.append(note);
+  bayList.append(suite);
+  let hours = current?.hours || suiteRules.minimum;
+  let setup = current?.setup || "Golf";
+  const { signal } = request;
+
+  function selectSuite() {
+    markChoice("suite");
+    modes.innerHTML = `<div class="suite-duration">
+      <div><strong></strong><span></span></div>
+      <div class="duration-buttons">
+        <button class="round" aria-label="Remove one hour">−</button>
+        <button class="round" aria-label="Add one hour">+</button>
+      </div>
+    </div>
+    <p class="extension-note" role="status" hidden></p>
+    <p class="setup-label" id="setup-label">Preferred setup</p>
+    <div class="setup-options" role="group" aria-labelledby="setup-label"></div>
+    <button class="solid save-suite"></button>`;
+    const [less, more] = modes.querySelectorAll(".duration-buttons button");
+    less.onclick = () => { if (hours > suiteRules.minimum) { hours--; syncSuite(); } };
+    more.onclick = () => { if (suiteCheck(key, hours + 1).end) { hours++; syncSuite(); } };
+    for (const name of ["Golf", "Karaoke", "Movie", "Presentation", "F1"]) {
+      const item = document.createElement("button");
+      item.textContent = name;
+      item.setAttribute("aria-pressed", name === setup);
+      item.onclick = () => {
+        setup = name;
+        for (const other of item.parentNode.children) other.setAttribute("aria-pressed", other === item);
+      };
+      modes.querySelector(".setup-options").append(item);
+    }
+    modes.querySelector(".save-suite").onclick = () => {
+      if (!suiteCheck(key, hours).end) return syncSuite();
+      confirm({ slot, hours, setup });
+    };
+    syncSuite();
+    fadeView(modes, 0, 1, 220);
+  }
+
+  // Only fetch another date when the minimum or the next extension needs it.
+  // Failed lookups never count as availability, even if older rows were cached.
+  function syncSuite(failedDay) {
+    const base = suiteCheck(key);
+    const active = suiteButton.getAttribute("aria-pressed") === "true";
+    const duration = active ? suiteCheck(key, hours) : base;
+    const extra = active && duration.end ? suiteCheck(key, hours + 1) : duration;
+    const missing = extra.day;
+    const failed = missing && missing === failedDay;
+    suiteButton.disabled = !base.end;
+    suiteSummary.textContent = base.end ? "Both bays · 3h min" : base.day ? "Checking…" : "Unavailable";
+    note.hidden = Boolean(base.end);
+    note.textContent = base.reason === "conflict" ? "Another selection overlaps the 3-hour minimum."
+      : base.day ? "Checking both bays for the next 3 hours…"
+      : "Both bays must be free for 3 consecutive hours.";
+    const message = active ? modes.querySelector(".extension-note") : note;
+    if (active) {
+      const [less, more] = modes.querySelectorAll(".duration-buttons button");
+      less.disabled = hours <= suiteRules.minimum;
+      more.disabled = !extra.end;
+      modes.querySelector(".suite-duration strong").textContent = hours + " hours";
+      modes.querySelector(".suite-duration span").textContent = suiteRange(key, hours);
+      const save = modes.querySelector(".save-suite");
+      save.disabled = !duration.end;
+      save.textContent = (editingSuite ? "Update Suite" : current ? "Switch to Suite" : "Add Suite") + " · " + hours + "h";
+      message.hidden = Boolean(extra.end) || !base.end;
+      message.textContent = missing ? "Checking the next day…" : !duration.end ? "This duration is no longer available."
+        : extra.reason === "conflict" ? "Another selection starts in the next hour." : "The next hour isn’t available for both bays.";
+    }
+    if (failed) {
+      const error = base.day ? note : message;
+      suiteSummary.textContent = base.day ? "Check times" : "Both bays · 3h min";
+      error.hidden = false;
+      error.textContent = "Couldn’t check the next day. ";
+      const retry = document.createElement("button");
+      retry.textContent = "Retry";
+      retry.onclick = () => syncSuite();
+      error.append(retry);
+    } else if (missing) {
+      const update = errorDay => {
+        if (signal.aborted || !picker.open || !suite.isConnected) return;
+        if (current && !selections.has(key)) {
+          picker.close();
+          get("#time-zone").textContent = "Your selection is no longer available.";
+          return;
+        }
+        syncSuite(errorDay);
+      };
+      ensureDay(missing).then(() => update(), () => update(missing));
+    }
+  }
+  suiteButton.onclick = selectSuite;
   const preferred = current || previous;
   const available = slot.bays[preferred?.bay];
-  if (preferred && bayAvailable(slot, preferred.bay)) {
-    selectBay(preferred.bay);
+  if (editingSuite || (preferSuite && suiteCheck(key).end)) selectSuite();
+  else {
+    if (preferred && bayAvailable(slot, preferred.bay)) selectBay(preferred.bay);
+    syncSuite();
   }
   let repeat;
-  if (previous) {
+  if (previous?.hours) {
+    repeat = document.createElement("button");
+    repeat.className = "solid repeat-setup";
+    repeat.textContent = "Extend Suite by 1 hour";
+    repeat.onclick = () => {
+      const { start, hours, setup } = previous;
+      const choice = selections.get(start);
+      if (!choice || !suiteCheck(start, hours + 1).end) return chooseSlot(key);
+      updateSelection(start, { ...choice, hours: hours + 1 });
+      picker.close();
+      statusText.textContent = `Suite extended to ${slot.end} · ${setup}`;
+    };
+    bayList.before(repeat);
+  } else if (previous) {
     const hint = document.createElement("p");
     hint.className = "subhead";
     if (Array.isArray(available) && available.includes(previous.mode)) {
       repeat = document.createElement("button");
       repeat.className = "solid repeat-setup";
       repeat.textContent = "Use " + displaySetup(previous);
-      repeat.onclick = () => confirmSlot(previous.bay, previous.mode);
+      repeat.onclick = () => confirm({ slot, bay: previous.bay, mode: previous.mode });
       bayList.before(repeat);
-      hint.textContent = "Or choose a bay and mode";
+      hint.textContent = "Or choose a different setup";
     } else {
       hint.textContent = displaySetup(previous) + " is unavailable at this time.";
     }
@@ -682,12 +950,13 @@ function chooseSlot(key) {
   if (current) {
     const remove = document.createElement("button");
     remove.className = "remove";
-    remove.textContent = "Remove session";
+    remove.textContent = editingSuite ? "Remove Suite" : "Remove session";
     remove.onclick = () => { updateSelection(key, null); picker.close(); };
     content.append(remove);
   }
   if (!picker.open) picker.showModal();
-  (repeat || bayList.querySelector('[aria-pressed="true"]') || bayList.firstElementChild)?.focus();
+  picker.scrollTop = 0;
+  (repeat || bayList.querySelector('[aria-pressed="true"]') || bayList.querySelector(".space-choice:enabled"))?.focus({ preventScroll: true });
 }
 
 timeline.addEventListener("scroll", trackDay, { passive: true });
