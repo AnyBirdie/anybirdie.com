@@ -336,16 +336,14 @@
 }
 .light-dot {
   display: inline-block;
+  color: #40da90;
   width: 9px; height: 9px;
   flex: none;
   border-radius: 50%;
   background-color: currentColor;
   box-shadow: 0 0 7px color-mix(in srgb, currentColor 36%, transparent);
 }
-.bay-1 { color: #53a4ff; }
-.bay-2 { color: #40da90; }
-.light .bay-1 { color: #0874e4; }
-.light .bay-2 { color: #009350; }
+.light .light-dot { color: #009350; }
 .light-dot.off {
   border: 1px solid #898989;
   background: none; box-shadow: none;
@@ -437,6 +435,8 @@
 .space-choice small { text-align: right; }
 #picker .space-choice:disabled { opacity: .65; }
 .space-dots { width: 20px; gap: 4px; justify-content: center; }
+.space-dots .bay-1:only-child { margin-right: auto; }
+.space-dots .bay-2:only-child { margin-left: auto; }
 .space-dots .light-dot { width: 8px; height: 8px; }
 .space-choice:disabled .light-dot { background: none; box-shadow: none; border: 1px solid currentColor; }
 .space-info {

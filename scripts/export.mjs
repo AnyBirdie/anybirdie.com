@@ -28,7 +28,7 @@ const html = inlineAssets(source("index.html")
     scripts.push(`<script>\n${inlineAssets(script)}</script>`);
     return "";
   })
-  .replace('data-walk="walkthrough.html"', () =>
+  .replace(/data-walk="walkthrough\.html(?:\?v=[\w-]+)?"/, () =>
     'data-embedded="' + Buffer.from(inlineAssets(source("walkthrough.html"))).toString("base64") + '"'))
   .replace("</body>", () =>
     `${scripts.join("\n")}\n<!--\n${license}-->\n</body>`);

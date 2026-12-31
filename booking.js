@@ -345,7 +345,7 @@ function toggleBayTip(button, availability, inSuite) {
   tipButton = button;
   button.setAttribute("aria-expanded", "true");
   bayTip.innerHTML = availability.map((available, index) =>
-    `<div><i class="light-dot bay-${index + 1}"></i>${index ? "Green" : "Blue"} means Bay ${index + 1}<span>${available ? "Available" : "Unavailable"}</span></div>`
+    `<div><i class="light-dot${available ? "" : " off"}"></i>${index ? "Right" : "Left"} · Bay ${index + 1}<span>${inSuite ? "In Suite" : available ? "Available" : "Unavailable"}</span></div>`
   ).join("") + (inSuite ? "<small>Both bays are included in your Suite selection.</small>" : "<small>Hollow lights mean unavailable.</small>");
   bayTip.hidden = false;
   const box = button.getBoundingClientRect();
@@ -362,7 +362,8 @@ function bayLights(slot, inSuite) {
   button.className = "bay-lights";
   button.innerHTML = availability.map((on, i) =>
     `<i class="light-dot bay-${i + 1}${on ? "" : " off"}"></i>`).join("");
-  const detail = availability.map((on, i) => "Bay " + (i + 1) + (on ? " available" : " unavailable"));
+  const detail = availability.map((on, i) => (i ? "Right, Bay 2" : "Left, Bay 1") +
+    (inSuite ? " in your Suite" : on ? " available" : " unavailable"));
   button.setAttribute("aria-label", [displayRange(slot), ...detail, "Explain lights"].join(", "));
   button.setAttribute("aria-expanded", "false");
   button.setAttribute("aria-controls", "bay-tip");

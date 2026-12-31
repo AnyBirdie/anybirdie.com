@@ -37,7 +37,17 @@
 .intro-copy { padding-block: 36px; }
 .explorer h1 { margin: 20px 0 28px; font-size: clamp(3.65rem, 6.6vw, 6rem); letter-spacing: -.065em; line-height: .99; }
 .intro-copy p:not(.eyebrow) { max-width: min(90%, 38ch); font-size: clamp(1rem, 1.4vw, 1.25rem); }
-.explore-link { margin-top: 38px; gap: 14px; letter-spacing: -.015em; }
+.shortcuts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 26px; }
+.shortcuts button {
+  border: 1px solid var(--outline);
+  border-radius: 30px;
+  min-height: 38px;
+  padding: 8px 15px;
+  font-size: .875rem;
+  transition: background-color .2s, color .2s;
+}
+.shortcuts button:is(:hover, :focus-visible) { background: var(--ink); color: var(--paper); }
+.explore-link { margin-top: 26px; gap: 14px; letter-spacing: -.015em; }
 .explore-link .round { transform: rotate(90deg); }
 .explore-link:hover .round, .carousel-controls .round:hover:not(:disabled) { color: var(--paper); background: var(--ink); }
 .lead-image { display: block; width: 100%; height: clamp(450px, 74vh, 740px); object-fit: cover; object-position: center 40%; border-radius: var(--curve); }
@@ -82,6 +92,19 @@
 .offer span { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: clamp(18px, 2vw, 30px); font-size: clamp(1rem, 1.5vw, 1.35rem); letter-spacing: -.03em; }
 .offer i { display: grid; place-items: center; flex: none; font: 400 22px/1 Quicksand; width: 34px; height: 34px; border: 1px solid var(--outline); border-radius: 100%; }
 .offer:hover i { background: var(--ink); color: var(--paper); }
+#coaching {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  overflow: hidden;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--curve);
+}
+#coaching img { width: 100%; height: 100%; object-fit: cover; }
+#coaching div { padding: clamp(30px, 5vw, 68px); }
+#coaching p { margin: 18px 0 24px; max-width: 38ch; }
+#coaching .solid { display: inline-flex; align-items: center; justify-content: center; text-align: center; }
 .explorer .filters { gap: 8px; flex-wrap: wrap; margin-bottom: 28px; }
 .explorer .filters button:hover { border-color: var(--ink); }
 .masonry { columns: 3; column-gap: var(--gap); }
@@ -95,7 +118,6 @@
 .explorer dialog::backdrop { background: #000b; backdrop-filter: blur(5px); }
 .explorer dialog img { width: 100%; display: block; object-fit: cover; max-height: 34vh; }
 #product img { height: min(33dvh, 72vw); }
-#product img.artwork { object-fit: contain; padding: 46px 7% 0; }
 #product form { padding: clamp(22px, 3vw, 32px); gap: 15px; }
 #product h2 { font-size: 1.65rem; }
 .dismiss { position: absolute; right: 15px; top: 15px; border-color: #fff6; background: #000b; color: white; }
@@ -112,7 +134,11 @@
   .masonry { columns: 2; }
 }
 @media(max-width: 760px) {
-  .explorer .intro-grid, .local { grid-template-columns: 1fr; }
+  .explorer .intro-grid, .local, #coaching { grid-template-columns: 1fr; }
+  #coaching img { height: auto; }
+  #coaching div { padding: 24px; }
+  .shortcuts { margin-top: 20px; gap: 7px; }
+  .shortcuts button { padding-inline: 13px; }
   .explorer .intro-grid { gap: 28px; padding-top: 16px; }
   .intro-copy { padding-block: 10px; }
   .explorer h1 { margin: 14px 0 18px; font-size: clamp(3.2rem, 12.5vw, 5rem); }

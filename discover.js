@@ -4,9 +4,9 @@
   const find = selector => explore.querySelector(selector);
   const all = selector => explore.querySelectorAll(selector);
   const smooth = () => reduced.matches ? "instant" : "smooth";
-  const focusSection = target => {
+  const focusSection = (target, behavior = smooth()) => {
     const top = target === explore ? 0 : target.getBoundingClientRect().top + explore.scrollTop - 30;
-    explore.scrollTo({ top, behavior: smooth() });
+    explore.scrollTo({ top, behavior });
   };
 
   find("#leave-discover").onclick = () => {
@@ -21,7 +21,13 @@
     await showHome();
     enterVenues(!fromEntrance);
   };
-  for (const button of all("[data-jump]")) button.onclick = () => focusSection(document.getElementById(button.dataset.jump));
+  for (const button of all("[data-jump]")) button.onclick = () => {
+    const target = document.getElementById(button.dataset.jump);
+    if (target.id === "shop") rail.scrollLeft = 0;
+    focusSection(target);
+    if (target !== explore) target.tabIndex = -1;
+    target.focus({ preventScroll: true });
+  };
 
   // The parent owns the only scrollbar. Send just the local progress through the pinned scene.
   const frame = find("#walk");
@@ -87,36 +93,21 @@
   };
 
   const products = [
-    ["Gift cards", "assets/discover/gift-card-metal.webp", "Give someone time on the green. Tell us your preferred value and we’ll confirm the available options. The metal finish is a design concept.", "Preferred gift value", "e.g. S$100"],
-    ["Session packages", "assets/discover/packages.webp", "Plan a series of rounds or practice sessions. Ask about packages for your preferred outlet and how often you’d like to play.", "Sessions and location", "e.g. Five visits to Katong"],
+    ["Gift cards", "assets/discover/gift-card-metal.webp", "Give someone time on the green with an AnyBirdie gift card.", "Preferred gift value", "e.g. S$100", "gift-cards"],
+    ["Session packages", "assets/discover/packages.webp", "Plan a series of rounds or practice sessions. Ask about packages for your preferred outlet and how often you’d like to play.", "Sessions and location", "e.g. Five visits to Katong", "packages"],
     ["Subscriptions", "assets/discover/tee-box.webp", "Make golf part of your weekly routine. Ask our team for current subscription options and pricing.", "How often would you play?", "e.g. Twice a week"],
     ["Birthday surprises", "assets/discover/birthday.webp", "Plan a private birthday round. Share your date and the surprise you have in mind so the team can confirm what’s possible.", "Date and celebration plans", "e.g. 18 April, four guests"],
     ["Get-togethers", "assets/discover/get-together.webp", "Bring friends or colleagues together for a session in a private suite. Ask about a group package for your date.", "Date and group size", "e.g. 3 May, six guests"]
   ];
   const rail = find(".offers");
   const product = find("#product");
-  const designs = find("#card-designs");
   const productImage = product.querySelector("img");
-  function showDesign(original) {
-    productImage.src = original ? "assets/discover/gift-card-original.png" : products[0][1];
-    productImage.classList.toggle("artwork", original);
-    productImage.alt = original ? "Original green AnyBirdie gift card for Kitchener Clubhouse" : "Brushed metal gift card concept";
-    designs.firstElementChild.setAttribute("aria-pressed", !original);
-    designs.lastElementChild.setAttribute("aria-pressed", original);
-  }
-  designs.firstElementChild.onclick = () => showDesign(false);
-  designs.lastElementChild.onclick = () => showDesign(true);
   function openProduct([name, src, description, label, hint]) {
     const form = product.querySelector("form");
     const input = form.querySelector("input");
     form.reset();
     find("#product-name").textContent = name;
-    designs.hidden = src !== products[0][1];
-    if (designs.hidden) {
-      productImage.src = src;
-      productImage.alt = "";
-      productImage.classList.remove("artwork");
-    } else showDesign(false);
+    productImage.src = src;
     find("#product .description").textContent = description;
     find("#product .mail-help").hidden = true;
     find("#order-label span").textContent = label + " (optional)";
@@ -133,10 +124,19 @@
   for (const item of products) {
     const card = document.createElement("button");
     card.className = "offer";
+    if (item[5]) card.id = item[5];
     card.innerHTML = '<img loading="lazy" alt="" src="' + item[1] + '"><span>' + item[0] + '<i aria-hidden="true">+</i></span>';
     card.onclick = () => openProduct(item);
     rail.append(card);
   }
+  for (const button of all("[data-offer]")) button.onclick = () => {
+    const card = find("#" + button.dataset.offer);
+    // Return to this card in the shop when the visitor dismisses its details.
+    focusSection(find("#shop"), "instant");
+    rail.scrollLeft = card.offsetLeft - rail.firstElementChild.offsetLeft;
+    card.focus({ preventScroll: true });
+    card.click();
+  };
   const prev = find("#shop-prev");
   const next = find("#shop-next");
   function syncRail() {

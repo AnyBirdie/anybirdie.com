@@ -10,7 +10,7 @@ After the first automatic putt, tilt a supported phone to move the ball. Tap Ena
 
 The booking card opens Katong and Kitchener in place. Choose a location, select a date and submit to see session times in Singapore time. The ball drops into the cup once the times are ready. Scroll across dates or use the day controls. Select the outlet name to switch locations while keeping the current date. Each location keeps its own selections.
 
-Blue indicates Bay 1 and green indicates Bay 2. A hollow light means that bay is unavailable. Tap the lights for details or select the time to choose a bay and mode. When adding another time, reuse the setup from the closest earlier selection if available, or choose a different one. Tap a selected time to edit or remove it. Use Back or Escape to return.
+The left light represents Bay 1 and the right light represents Bay 2. Green means available. A hollow light means that bay is unavailable. Tap the lights for details or select the time to choose a bay and mode. When adding another time, reuse the setup from the closest earlier selection if available, or choose a different one. Tap a selected time to edit or remove it. Use Back or Escape to return.
 
 A Suite includes both bays at one outlet. Each eligible start has three consecutive hours available on both bays. Use the duration controls to add or remove whole hours, or choose the next time to extend by an hour. The minimum stays at three hours. Tap any covered time to edit the entire selection. The setup preference can be Golf, Karaoke, Movie, Presentation or F1. Each space has an information button in the time picker.
 
@@ -22,9 +22,9 @@ GitHub Pages and the standalone file show **sample times**. Nothing is booked or
 
 [Discover AnyBirdie](https://anybirdie.github.io/anybirdie.com/#discover) opens the scrolling landing page. The 2026 figures are illustrative estimates based on 265 days, nine booked hours per day, three groups per hour, one game per group and two visitors per group. Repeat visits count separately.
 
-Location suggestions, franchise proposals and order requests open an email draft addressed to the team. Visitors send the draft in their own email app. The site does not store submissions or collect payments.
+The hero shortcuts lead to the shop, coaching enquiries, gift cards, session packages and the booking flow. Location suggestions, coaching enquiries, franchise proposals and order requests open an email draft addressed to the team. Visitors send the draft in their own email app. The site does not store submissions or collect payments.
 
-The walkthrough adapts the supplied simulator demo. It loads as the section approaches the viewport and includes a text alternative for reduced motion. The shop pairs the original [AnyBirdie gift card](assets/discover/gift-card-original.png) with a [brushed-metal concept](assets/discover/gift-card-metal.webp). The lifestyle and pantry concepts are generated illustrations. The gallery identifies illustrative bay assignments separately from the two outlet exteriors.
+The walkthrough adapts the supplied simulator demo. It loads as the section approaches the viewport and includes a text alternative for reduced motion. The arrival scene illustrates access via the booking link and automatic setup before arrival. The shop shows a single [AnyBirdie gift card](assets/discover/gift-card-metal.webp). The lifestyle and pantry concepts are generated illustrations. The gallery identifies illustrative bay assignments separately from the two outlet exteriors.
 
 ## Availability
 
