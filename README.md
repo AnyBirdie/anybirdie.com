@@ -20,7 +20,7 @@ A Suite includes both bays at one outlet. Its own service controls available sta
 
 ## Discover
 
-[Discover AnyBirdie](https://anybirdie.github.io/anybirdie.com/#discover) opens the scrolling landing page. The 2026 figures are illustrative estimates based on 265 days, nine booked hours per day, three groups per hour, one game per group and two visitors per group. Repeat visits count separately.
+[Discover AnyBirdie](https://anybirdie.github.io/anybirdie.com/#discover) opens the scrolling landing page. The 2026 Year in Review shows 9K+ sessions and 16K+ golfers.
 
 The hero shortcuts lead to the shop, coaching enquiries, gift cards, session packages and the booking flow. Location suggestions, coaching enquiries, franchise proposals and order requests open an email draft addressed to the team. Visitors send the draft in their own email app. The site does not store submissions or collect payments.
 
