@@ -9,11 +9,6 @@
     explore.scrollTo({ top, behavior });
   };
 
-  find("#leave-discover").onclick = () => {
-    if (history.state?.fromEntrance) return history.back();
-    history.replaceState(null, "", location.pathname + location.search);
-    showHome();
-  };
   for (const button of all("[data-book]")) button.onclick = async () => {
     if (explore.inert) return;
     const fromEntrance = history.state?.fromEntrance;

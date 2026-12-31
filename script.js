@@ -3,89 +3,70 @@
 const intro = document.querySelector("#intro");
 const home = document.querySelector("#home");
 const explore = document.querySelector("#explore");
-const exploreTheme = document.querySelector("#explore-theme");
-const theme = document.querySelector(".appearance input");
+const chat = document.querySelector("#chat");
+const destinations = { discover: explore, support: chat };
+const views = [home, explore, chat];
+const theme = home.querySelector(".appearance input");
+const switches = document.querySelectorAll(".appearance input");
 const themeColor = document.querySelector('meta[name="theme-color"]');
 const statusText = document.querySelector("#status");
 const buttons = [...document.querySelectorAll("[data-route]")];
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-const supportSteps = ["Getting things ready…", "Preparing your chat…"];
-
-let active;
 let sequence = 0;
 let lastChoice;
 
 function setTheme(dark) {
-  theme.checked = dark;
-  exploreTheme.checked = dark;
-  home.classList.toggle("light", !dark);
-  explore.classList.toggle("light", !dark);
-  themeColor.content = dark || !(home.classList.contains("visible") || explore.classList.contains("visible")) ? "#000000" : "#ffffff";
+  for (const input of switches) input.checked = dark;
+  for (const view of views) view.classList.toggle("light", !dark);
+  themeColor.content = dark || !views.some(view => view.classList.contains("visible")) ? "#000000" : "#ffffff";
 }
 
-exploreTheme.addEventListener("change", () => {
-  theme.checked = exploreTheme.checked;
-  theme.dispatchEvent(new Event("change"));
-});
-
-theme.addEventListener("change", () => {
-  setTheme(theme.checked);
+for (const input of switches) input.addEventListener("change", () => {
+  setTheme(input.checked);
   try { localStorage.setItem("anybirdie-theme", theme.checked ? "dark" : "light"); }
   catch { /* Storage can be unavailable when opening the standalone file. */ }
 });
 
-async function showHome() {
+async function switchView(target) {
   const id = ++sequence;
-  if (!explore.hidden) {
-    explore.querySelector("dialog[open]")?.close();
-    explore.classList.remove("visible");
-    explore.inert = true;
-    await Promise.allSettled(explore.getAnimations().map(a => a.finished));
-    if (id !== sequence) return;
-    explore.hidden = true;
-  }
   intro.hidden = true;
-  home.hidden = false;
-  home.inert = false;
-  home.classList.remove("busy");
-  if (active) {
-    active.classList.remove("pending");
-    active.querySelector(".label").textContent = active.dataset.title;
-    active = null;
+  const leaving = views.filter(view => view !== target && !view.hidden);
+  if (leaving.length) {
+    themeColor.content = "#000000";
+    for (const view of leaving) {
+      view.querySelector("dialog[open]")?.close();
+      view.classList.remove("visible");
+      view.inert = true;
+    }
+    await Promise.allSettled(leaving.flatMap(view => view.getAnimations().map(a => a.finished)));
+    if (id !== sequence) return false;
+    for (const view of leaving) view.hidden = true;
   }
+  target.hidden = false;
+  target.inert = false;
+  if (target === explore) explore.scrollTop = 0;
+  target.getBoundingClientRect();
+  target.classList.add("visible");
+  setTheme(theme.checked);
+  return true;
+}
+
+async function showHome() {
+  if (!await switchView(home)) return;
   statusText.textContent = "";
   document.title = "AnyBirdie";
-  // Start the return transition from black even when the view was hidden.
-  home.getBoundingClientRect();
-  home.classList.add("visible");
-  setTheme(theme.checked);
   showAnnouncement();
   lastChoice?.focus({ preventScroll: true });
 }
 
-function showDestination(button) {
-  const id = ++sequence;
-  intro.hidden = true;
-  home.classList.remove("visible");
-  home.inert = true;
-  themeColor.content = "#000000";
+async function showDestination(button) {
+  const target = destinations[button.dataset.route];
+  if (!await switchView(target)) return;
   document.title = button.dataset.title + " · AnyBirdie";
-  Promise.allSettled(home.getAnimations().map(a => a.finished)).then(() => {
-    if (id !== sequence) return;
-    home.hidden = true;
-    if (button.dataset.route === "discover") {
-      explore.hidden = false;
-      explore.inert = false;
-      explore.scrollTop = 0;
-      explore.getBoundingClientRect();
-      explore.classList.add("visible");
-      setTheme(theme.checked);
-      explore.focus({ preventScroll: true });
-    }
-  });
-  statusText.textContent = button.dataset.route === "discover" ? "Discover AnyBirdie" : "Blank preview. Go back to return to AnyBirdie.";
+  target.focus({ preventScroll: true });
+  statusText.textContent = button.dataset.title;
 }
 
 async function welcome() {
@@ -124,24 +105,6 @@ async function welcome() {
   if (id === sequence) showHome();
 }
 
-async function prepareSupport(button) {
-  const id = ++sequence;
-  const label = button.querySelector(".label");
-  home.classList.add("busy");
-  button.classList.add("pending");
-  for (const message of supportSteps) {
-    const duration = reduced.matches ? 60 : 140;
-    await label.animate([{ opacity: 1 }, { opacity: 0 }], { duration }).finished;
-    if (id !== sequence) return;
-    label.textContent = statusText.textContent = message;
-    label.animate([{ opacity: 0 }, { opacity: 1 }], { duration });
-    await pause(reduced.matches ? 620 : 900);
-    if (id !== sequence) return;
-  }
-
-  navigate(button);
-}
-
 function navigate(button) {
   history.pushState({ fromEntrance: true }, "", "#" + button.dataset.route);
   showDestination(button);
@@ -159,28 +122,27 @@ for (const button of buttons) {
   button.addEventListener("click", event => {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    if (active || home.inert) return;
-    lastChoice = active = button;
-    home.inert = true;
-    if (button.dataset.route === "support") prepareSupport(button);
-    else navigate(button);
+    if (home.inert) return;
+    lastChoice = button;
+    navigate(button);
   });
 }
 
+function leaveDestination() {
+  if (history.state?.fromEntrance) return history.back();
+  history.replaceState(null, "", location.pathname + location.search);
+  showHome();
+}
+document.querySelector("#leave-chat").onclick = leaveDestination;
+document.querySelector("#leave-discover").onclick = leaveDestination;
 intro.addEventListener("click", showHome);
 window.addEventListener("popstate", renderLocation);
 window.addEventListener("keydown", event => {
-  if (explore.querySelector("dialog[open]")) return;
+  if (document.querySelector("dialog[open]")) return;
   if (!intro.hidden && ["Enter", " ", "Escape", "Tab"].includes(event.key)) {
     if (event.key !== "Tab") event.preventDefault();
     showHome();
-  } else if (event.key === "Escape" && location.hash !== "#sessions") {
-    if (location.hash && history.state?.fromEntrance) history.back();
-    else if (home.hidden || location.hash) {
-      history.replaceState(null, "", location.pathname + location.search);
-      showHome();
-    } else if (active) showHome();
-  }
+  } else if (event.key === "Escape" && location.hash && location.hash !== "#sessions") leaveDestination();
 });
 
 let darkMode = true;

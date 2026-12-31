@@ -321,6 +321,9 @@ main {
 footer { display: grid; place-items: center; }
 .support {
   display: flex;
+  position: relative;
+  isolation: isolate;
+  text-decoration: none;
   align-items: center;
   justify-content: center;
   gap: 7px;
@@ -332,8 +335,27 @@ footer { display: grid; place-items: center; }
   width: 100%;
   transition: color .3s, opacity .52s;
 }
+.support::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  width: min(100%, 12em);
+  height: min(32px, 90%);
+  border-radius: 100px;
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--accent) 21%, transparent);
+  opacity: 0;
+  transition: opacity .28s;
+}
+#home.visible .support::before { animation: support-glow 2s ease-in-out .35s 2; }
+@keyframes support-glow {
+  0%, 100% { opacity: 0; transform: scale(.96); }
+  45%, 56% { opacity: 1; transform: scale(1); }
+}
+.support:is(:hover, :focus-visible)::before { opacity: 1; }
 .support:focus-visible { outline-offset: -3px; }
-.support .indicator { font-size: 15px; }
+.support .indicator { font-size: 15px; color: var(--accent); }
 @media (hover: hover) and (pointer: fine) {
   .panel:hover { border-color: var(--muted); }
   .panel:hover .scene { transform: scale(1.085); }
@@ -341,22 +363,6 @@ footer { display: grid; place-items: center; }
   .support:hover { color: var(--ink); }
 }
 .panel:active .indicator { transform: scale(.9); }
-header { transition: opacity .45s; }
-.busy header, .busy .panel { opacity: .24; }
-.pending .indicator { animation: pulse 1s ease-in-out infinite; }
-.pending .indicator svg { opacity: 0; }
-.pending .indicator::after {
-  content: "";
-  position: absolute;
-  width: 75%;
-  aspect-ratio: 1;
-  border: 1.5px solid currentColor;
-  border-right-color: transparent;
-  border-radius: 50%;
-  animation: spin .85s linear infinite;
-}
-@keyframes spin { to { transform: rotate(1turn); } }
-@keyframes pulse { 50% { transform: scale(1.09); } }
 
 @media (max-width: 700px), (orientation: portrait) and (max-width: 1100px),
        (max-height: 500px) and (pointer: coarse) {

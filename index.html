@@ -10,15 +10,17 @@
   <link rel="icon" href="assets/entrance/monogram.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="assets/entrance/app-180.png">
   <link rel="manifest" href="app.webmanifest">
-  <link rel="stylesheet" href="styles.css?v=quicksand">
+  <link rel="stylesheet" href="styles.css?v=support">
   <link rel="stylesheet" href="booking.css?v=green">
   <link rel="stylesheet" href="discover.css?v=shortcuts">
+  <link rel="stylesheet" href="support.css?v=1">
   <script src="install.js?v=1" defer></script>
-  <script src="script.js?v=bay-lights" defer></script>
+  <script src="script.js?v=support" defer></script>
   <script src="putting.js?v=bay-lights" defer></script>
   <script src="suite.js?v=1" defer></script>
   <script src="booking.js?v=green" defer></script>
-  <script src="discover.js?v=shortcuts" defer></script>
+  <script src="discover.js?v=support" defer></script>
+  <script src="support.js?v=1" defer></script>
 </head>
 <body>
   <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -205,7 +207,7 @@
     </main>
 
     <footer>
-      <button class="support" data-route="support" type="button">
+      <a class="support" data-route="support" href="#support">
         <span class="indicator" aria-hidden="true">
           <svg viewBox="0 0 24 24">
             <path d="M21 11.6c0 4.7-4 8.4-9 8.4-1.5 0-2.8-.3-4-.8L3.3 21l1.2-4.8A8 8 0 0 1 3 11.6c0-4.7 4-8.5 9-8.5s9 3.8 9 8.5Z"/>
@@ -213,7 +215,7 @@
           </svg>
         </span>
         <span class="label">Contact Support</span>
-      </button>
+      </a>
     </footer>
     <section id="schedule" hidden aria-label="Session times">
       <div class="schedule-head">
@@ -381,6 +383,88 @@
       <button class="round dismiss" aria-label="Close photo">×</button>
     </dialog>
   </div>
+  <section class="home chat-page" id="chat" aria-labelledby="chat-title" tabindex="-1" hidden>
+    <header class="chat-nav">
+      <button id="leave-chat" aria-label="Back to AnyBirdie">
+        <span class="round reverse"><svg aria-hidden="true"><use href="#arrow"/></svg></span>
+        <span class="brand">
+          <img class="sand" src="assets/entrance/logotype-short.svg" alt="">
+          <img class="charcoal" src="assets/entrance/logotype-short-dark.svg" alt="">
+        </span>
+      </button>
+      <label class="appearance">
+        <input type="checkbox" role="switch" aria-label="Dark mode" checked>
+        <span class="track" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2 1.4 1.4M5 19l1.4-1.4M17.6 6.4 19 5"/></svg>
+          <svg viewBox="0 0 24 24"><path d="M20.8 14.2A9 9 0 0 1 9.8 3.2a9 9 0 1 0 11 11Z"/></svg>
+        </span>
+      </label>
+    </header>
+    <div class="chat-panel">
+      <div class="chat-head">
+        <h1 id="chat-title">AnyBirdie Support</h1>
+        <button class="chat-tool" id="new-chat" aria-label="New chat" title="New chat" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 5H6a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-7M9 15l1-4 8-8a2.1 2.1 0 0 1 3 3l-8 8-4 1Z"/></svg>
+        </button>
+        <a class="chat-tool" id="email-team" href="mailto:team@anybirdie.com?subject=AnyBirdie%20support" aria-label="Email the support team" title="Email the support team">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="m4 7 7 5.3a1.7 1.7 0 0 0 2 0L20 7"/></svg>
+          <span>Email team</span>
+        </a>
+      </div>
+      <div class="chat-scroll" tabindex="0" aria-label="Conversation">
+        <div id="chat-welcome">
+          <svg class="chat-art" viewBox="0 0 120 88" aria-hidden="true">
+            <g transform="rotate(9 80 48)">
+              <path fill="var(--surface)" stroke="var(--outline)" stroke-width="1.5" d="M68 22h21a23 23 0 0 1 15 40l2 12-14-6H68a23 23 0 1 1 0-46Z"/>
+              <g fill="var(--muted)"><circle cx="80" cy="45" r="2.5"/><circle cx="89" cy="45" r="2.5"/><circle cx="98" cy="45" r="2.5"/></g>
+            </g>
+            <g transform="rotate(-8 43 40)">
+              <path fill="var(--accent)" stroke="var(--card)" stroke-width="3" stroke-linejoin="round" d="M34 9h14a29 29 0 1 1 0 58H34l-17 8 2-12A29 29 0 0 1 34 9Z"/>
+              <path fill="none" stroke="var(--card)" stroke-width="2.2" stroke-linecap="round" d="M38 22v29m-6-4c-12 2-11 8 7 8s20-6 6-8"/>
+              <path fill="var(--card)" d="M38 21q7-3 12 1 4 3 10 2-4 9-12 7-6-2-10 1Z"/>
+            </g>
+          </svg>
+          <h2>How can we help?</h2>
+          <p>Pick a topic or write a message below.</p>
+        </div>
+        <div id="chat-log" role="log" aria-label="Chat preview" aria-relevant="additions"></div>
+        <button id="more-topics" aria-controls="chat-topics" aria-expanded="false" hidden>Browse topics</button>
+        <div id="chat-topics" role="group" aria-label="Help topics">
+          <button data-topic="booking">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4m8-4v4m-8 8 2.5 2.5L16 13"/></svg>
+            Bookings
+          </button>
+          <button data-topic="access">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3a6 6 0 0 0-4 7.8L3 17v4h4v-3h3v-2l2.8-2.7A6 6 0 1 0 13 3Z"/><circle cx="16.5" cy="7.5" r="1"/></svg>
+            Door access
+          </button>
+          <button data-topic="simulator">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="14" rx="3"/><path d="M8 21h8m-4-3v3M6 14l4-4 3 3 2-2 3 3"/></svg>
+            Simulator
+          </button>
+          <button data-topic="gifts">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="7.5" width="20" height="4.5" rx="1.5"/><path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7M12 21V7.5c-8 0-7-6-3-5q3 1 3 5 0-4 3-5c4-1 5 5-3 5Z"/></svg>
+            Gift cards
+          </button>
+        </div>
+      </div>
+      <div class="chat-compose">
+        <form id="chat-form">
+          <textarea id="chat-input" rows="1" aria-label="Message" aria-describedby="chat-note" placeholder="Write a message…" enterkeyhint="send" autocomplete="off"></textarea>
+          <button type="submit" aria-label="Send in preview" disabled><svg aria-hidden="true"><use href="#arrow"/></svg></button>
+        </form>
+        <p id="chat-note">Chat preview · Messages stay in this tab. <a href="mailto:team@anybirdie.com?subject=AnyBirdie%20support">Email us</a> for a reply.</p>
+      </div>
+    </div>
+    <dialog id="reset-chat" aria-labelledby="reset-heading">
+      <h2 id="reset-heading">Start a new chat?</h2>
+      <p>This will clear your current messages and draft.</p>
+      <form method="dialog">
+        <button value="cancel" autofocus>Cancel</button>
+        <button class="solid" value="reset">New chat</button>
+      </form>
+    </dialog>
+  </section>
   <div class="sr-only" role="status" id="status"></div>
 </body>
 </html>

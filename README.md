@@ -16,7 +16,11 @@ A Suite includes both bays at one outlet. Each eligible start has three consecut
 
 Run `node --test backend/*.test.mjs` to check the availability service and Suite rules. The client checks both dates for overnight selections. A future booking service must recheck availability and reserve both bays for all covered hours in one transaction.
 
-GitHub Pages and the standalone file show **sample times**. Nothing is booked or held. The support destination remains a blank preview.
+GitHub Pages and the standalone file show **sample times**. Nothing is booked or held.
+
+## Support
+
+[Contact Support](https://anybirdie.github.io/anybirdie.com/#support) opens a dedicated chat preview. The four topic replies are built into the page. Typed messages and drafts stay in memory until the visitor clears the chat or reloads. No message is delivered through the preview. An explicit email link opens the visitor’s email app, where they can review and send a message to the team.
 
 ## Discover
 
