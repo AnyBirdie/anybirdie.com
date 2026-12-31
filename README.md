@@ -22,7 +22,7 @@ A Suite includes both bays at one outlet. Its own service controls available sta
 
 [Discover AnyBirdie](https://anybirdie.github.io/anybirdie.com/#discover) opens the scrolling landing page. The 2026 Year in Review shows 9K+ sessions and 16K+ golfers.
 
-The hero shortcuts lead to the shop, coaching enquiries, gift cards, session packages and the booking flow. Location suggestions, coaching enquiries and franchise proposals open an email draft addressed to the team.
+The hero shortcuts lead to the shop, coaching enquiries, gift cards, session packages and the booking flow. **Enquire about coaching** opens Support and automatically asks about lesson options, prices and available times. Back returns to Coaching. Location suggestions and franchise proposals open an email draft addressed to the team.
 
 Each Shop card opens a photo, description and **Ask in support chat** button. The button posts one product-specific question to the local guide. The guide suggests details to include and offers an email draft containing the question and any follow-up details. Going back restores the Shop card. Browser history and refresh never post a new question.
 

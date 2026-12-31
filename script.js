@@ -46,7 +46,7 @@ async function switchView(target) {
   }
   target.hidden = false;
   target.inert = false;
-  if (target === explore) explore.scrollTop = history.state?.shopReturn?.top ?? 0;
+  if (target === explore) explore.scrollTop = history.state?.discoverReturn?.top ?? 0;
   target.getBoundingClientRect();
   target.classList.add("visible");
   setTheme(theme.checked);
@@ -66,11 +66,11 @@ async function showDestination(button) {
   if (!await switchView(target)) return false;
   document.title = button.dataset.title + " · AnyBirdie";
   if (target === chat) {
-    document.querySelector("#leave-chat").setAttribute("aria-label", history.state?.fromShop ? "Back to Shop" : "Back to AnyBirdie");
+    document.querySelector("#leave-chat").setAttribute("aria-label", "Back to " + (history.state?.fromDiscover || "AnyBirdie"));
   }
-  const card = target === explore && history.state?.shopReturn
-    ? document.getElementById(history.state.shopReturn.card) : null;
-  (card || target).focus({ preventScroll: true });
+  const returnButton = target === explore && history.state?.discoverReturn
+    ? document.getElementById(history.state.discoverReturn.button) : null;
+  (returnButton || target).focus({ preventScroll: true });
   statusText.textContent = button.dataset.title;
   return true;
 }
@@ -135,7 +135,7 @@ for (const button of buttons) {
 }
 
 function leaveDestination() {
-  if (history.state?.fromEntrance || history.state?.fromShop) return history.back();
+  if (history.state?.fromEntrance || history.state?.fromDiscover) return history.back();
   history.replaceState(null, "", location.pathname + location.search);
   showHome();
 }

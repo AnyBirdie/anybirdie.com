@@ -87,6 +87,21 @@
     composeEmail(suggestion, title + " · " + area, content);
   };
 
+  async function openEnquiry(item, section) {
+    if (explore.inert || explore.hidden) return;
+    const discoverReturn = { top: explore.scrollTop, button: item.id };
+    history.replaceState({ ...history.state, discoverReturn }, "");
+    // Only a deliberate click sends the prompt. Back, Forward and refresh just navigate.
+    const opened = await navigate(home.querySelector('[data-route="support"]'), { fromDiscover: section });
+    if (opened) supportChat.enquire(item);
+  }
+
+  find("#coaching-chat").onclick = () => openEnquiry({
+    id: "coaching-chat", name: "Coaching",
+    question: "Hi, I’m interested in golf coaching at AnyBirdie. Could you share the lesson options, prices and available times?",
+    reply: "What would you like to work on? Share your experience level, preferred outlet and a few days or times that suit you."
+  }, "Coaching");
+
   const products = [
     {
       id: "gift-cards", name: "Gift cards", src: "assets/discover/gift-card-metal.webp",
@@ -127,14 +142,10 @@
     find("#product-name").textContent = item.name;
     productImage.src = item.src;
     find("#product-description").textContent = item.description;
-    enquire.onclick = async () => {
+    enquire.onclick = () => {
       if (!product.open || explore.inert) return;
-      const shopReturn = { top: explore.scrollTop, card: item.id };
-      history.replaceState({ ...history.state, shopReturn }, "");
       product.close();
-      // Only a deliberate click sends the prompt. Back, Forward and refresh just navigate.
-      const opened = await navigate(home.querySelector('[data-route="support"]'), { fromShop: true });
-      if (opened) supportChat.enquire(item);
+      openEnquiry(item, "Shop");
     };
     product.showModal();
     product.scrollTop = 0;

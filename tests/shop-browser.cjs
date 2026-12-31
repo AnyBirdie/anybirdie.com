@@ -40,6 +40,25 @@ const offers = [
   ["get-togethers", "Get-togethers", "get-together"]
 ];
 
+test("coaching opens chat directly, posts once and returns to the coaching button", async t => {
+  const page = await fixture(t, 360);
+  await page.click('[data-jump="coaching"]');
+  const coaching = page.getByRole("button", { name: "Enquire about coaching" });
+  await coaching.click();
+  await page.waitForSelector("#chat-log .mine");
+  assert.equal(page.url(), root + "#support");
+  assert.match(await page.innerText(".mine .chat-bubble"), /golf coaching.*prices and available times/);
+  assert.match(await page.innerText("#chat-log"), /experience level/);
+  await page.getByRole("button", { name: "Back to Coaching" }).click();
+  await page.waitForSelector("#explore.visible");
+  assert.equal(await coaching.evaluate(el => el === document.activeElement), true);
+  const box = await coaching.boundingBox();
+  assert.ok(box.y >= 0 && box.y + box.height <= 800);
+  await page.goForward();
+  await page.waitForSelector("#chat.visible");
+  assert.equal(await page.locator(".mine").count(), 1);
+});
+
 test("all shop cards open details and post exactly one relevant enquiry on explicit click", async t => {
   const page = await fixture(t, 1280);
   await page.locator('[data-jump="shop"]').first().click();
