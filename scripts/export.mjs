@@ -22,7 +22,7 @@ const html = inlineAssets(source("index.html")
   .replace(/\s*<link rel="manifest"[^>]*>/, "")
   .replace(/<link rel="stylesheet" href="([\w-]+\.css)[^"]*">/g, (_, file) =>
     `<style>\n${source(file)}</style>`)
-  .replace(/\s*<script src="([\w-]+\.js)[^"]*" defer><\/script>/g, (_, file) => {
+  .replace(/\s*<script src="((?:assets\/vendor\/)?[\w-]+\.js)[^"]*" defer><\/script>/g, (_, file) => {
     const script = source(file);
     scripts.push(`<script>\n${inlineAssets(script)}</script>`);
     return "";

@@ -11,10 +11,6 @@ const bookingCheckout = (() => {
     refunded: ["Refund issued", "No booking was confirmed. Bank posting time varies."],
     refund_failed: ["Refund failed", "No booking was confirmed. Contact AnyBirdie with the checkout reference below."]
   };
-  const clock = iso => new Date(iso).toLocaleTimeString("en-GB", {
-    hour: "2-digit", minute: "2-digit", second: "2-digit", timeZone: bookingConfig.timeZone
-  }) + " SGT";
-
   // Only local markup is static. All server, policy and customer strings use textContent.
   function add(tag, text, parent = dialog, className) {
     const node = document.createElement(tag);
@@ -153,30 +149,33 @@ const bookingCheckout = (() => {
     if (lines.some((line, i) => matched[i].price_minor !== line.price_minor || matched[i].currency !== line.currency)) {
       add("p", "The price has changed. Review the new total before continuing.", dialog, "attention");
     }
-    const expiry = add("p", "Quote valid until " + clock(quote.expires_at) + ". Your time is not reserved.");
+    const expiry = add("p", "");
+    expiry.hidden = true;
     const voucher = voucherForm();
     const form = add("form", "", dialog, "customer");
     const customer = flow.customer;
+    function saveDraft() {
+      try { api.write(flow); }
+      catch (error) { expiry.hidden = false; expiry.textContent = error.message; }
+    }
+    let phone;
     for (const [name, label, type, length] of [
       ["name", "Full name", "text", 120], ["email", "Email", "email", 254],
-      ["phone", "Phone with country code (optional)", "tel", 16], ["notes", "Notes (optional)", "textarea", 2000]
+      ["notes", "Notes (optional)", "textarea", 2000]
     ]) {
+      if (name === "notes") phone = phoneField(form, flow, saveDraft);
       const field = add("label", label, form);
       const input = add(type === "textarea" ? type : "input", "", field);
       if (type !== "textarea") input.type = type;
       input.name = name;
       input.required = name === "name" || name === "email";
-      input.autocomplete = name === "phone" ? "tel" : name === "notes" ? "off" : name;
+      input.autocomplete = name === "notes" ? "off" : name;
       input.maxLength = length;
       if (name === "name") input.pattern = ".*\\S.*";
-      if (name === "phone") {
-        input.pattern = "\\+[1-9][0-9]{6,14}";
-        input.placeholder = "+65…";
-      }
       input.value = customer[name] || "";
       input.oninput = () => {
         customer[name] = input.value;
-        try { api.write(flow); } catch (error) { expiry.textContent = error.message; }
+        saveDraft();
       };
     }
     const checks = [];
@@ -197,6 +196,7 @@ const bookingCheckout = (() => {
     submit.type = "submit";
     const expired = () => api.now() >= Date.parse(quote.expires_at);
     function expire() {
+      expiry.hidden = false;
       expiry.textContent = "This quote has expired. Refresh the price and review the policies again.";
       submit.textContent = "Refresh quote";
       submit.formNoValidate = true;
@@ -211,12 +211,42 @@ const bookingCheckout = (() => {
         return run("quote");
       }
       if (expired()) return run("quote");
-      for (const name of ["name", "email", "phone", "notes"]) customer[name] = form.elements[name].value.trim();
-      if (!customer.phone) delete customer.phone;
+      for (const name of ["name", "email", "notes"]) customer[name] = form.elements[name].value.trim();
+      const international = phone();
+      if (international === null) return form.elements.phone.reportValidity();
+      if (international) customer.phone = international;
+      else delete customer.phone;
       flow.accepted = checks.filter(check => check.checked).map(check => check.value);
       run("start");
     };
     action("Back to sessions", () => leave(true));
+  }
+
+  function privateLink(item, url) {
+    const actions = add("div", "", item, "link-actions");
+    const link = add("a", "Manage booking", actions);
+    link.href = url;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    const copy = add("button", "Copy link", actions);
+    const address = add("span", url, item, "confirmation-url");
+    const status = add("span", "", item, "copy-status");
+    status.setAttribute("role", "status");
+    copy.onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(url);
+        copy.textContent = "Copied";
+        status.textContent = "Link copied.";
+        setTimeout(() => { copy.textContent = "Copy link"; status.textContent = ""; }, 2200);
+      } catch {
+        const range = document.createRange();
+        range.selectNodeContents(address);
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        status.textContent = "Link selected. Use your device’s Copy command.";
+      }
+    };
   }
 
   function showConfirmation(checkout) {
@@ -224,23 +254,24 @@ const bookingCheckout = (() => {
     const atVenue = checkout.payment_status === "pay_at_venue";
     screen(atVenue ? "Booking confirmed — payment at venue" : "Booking confirmed",
       labels[flow.venue] + " · " + priceLabel({ currency: checkout.currency, price_minor: checkout.total_minor }));
+    add("p", "Keep your private link safe. You’ll need it to view or manage your booking.");
     const bookings = [...(checkout.bookings || [])];
+    let saved = 0, linked = 0;
     for (const line of flow.lines) {
       const item = sessionSummary(line, null, dialog);
       const index = bookings.findIndex(record => record.service_id === line.service_id &&
         Date.parse(record.start_time) === Date.parse(line.start_time) && Date.parse(record.end_time) === Date.parse(line.end_time));
       if (index < 0) continue;
-      const url = safeURL(bookings.splice(index, 1)[0].manage_url);
-      if (url) {
-        const link = add("a", "Manage booking", item);
-        link.href = url;
-        link.target = "_blank";
-        link.rel = "noopener noreferrer";
-      }
+      const booking = bookings.splice(index, 1)[0];
+      const url = safeURL(booking.manage_url);
+      if (!url) continue;
+      privateLink(item, url);
+      linked++;
+      if (myBookings.save(flow.venue, line, booking, url)) saved++;
     }
-    if (dialog.querySelectorAll("a").length === flow.lines.length) {
-      add("p", "Keep your private management links before closing.");
-    } else {
+    if (saved) add("p", "Saved to My Bookings in this browser. Anyone using this browser can open the links.");
+    if (saved < linked) add("p", "We couldn’t save every link in this browser. Copy your links before closing.");
+    if (linked < flow.lines.length) {
       add("p", "Some management links aren’t available yet.");
       if (checkout.checkout_token) action("Check booking status", () => run("status"));
     }

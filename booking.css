@@ -591,7 +591,7 @@
 .existing button, .retry-choice { text-decoration: underline; text-underline-offset: 3px; }
 .existing button { display: block; text-align: left; }
 .exact:empty { display: none; }
-#checkout {
+#checkout, #booking-history {
   width: min(480px, 92vw);
   max-height: 88dvh;
   margin: auto;
@@ -608,9 +608,9 @@
   user-select: text;
   overflow-wrap: anywhere;
 }
-#checkout::backdrop { background: #0009; backdrop-filter: blur(7px); }
-#checkout h2 { margin: 0; font-size: 23px; font-weight: 600; line-height: 1.22; letter-spacing: -.025em; outline: none; }
-#checkout p, #checkout small, #checkout .secondary {
+#checkout::backdrop, #booking-history::backdrop { background: #0009; backdrop-filter: blur(7px); }
+#checkout h2, #booking-history h2 { margin: 0; font-size: 23px; font-weight: 600; line-height: 1.22; letter-spacing: -.025em; outline: none; }
+#checkout p, #checkout small, #checkout .secondary, #booking-history p {
   margin: 8px 0 0;
   color: var(--muted);
   font-size: 14px;
@@ -629,9 +629,9 @@
 #checkout .checkout-help { display: inline-block; color: var(--ink); margin-top: 16px; text-underline-offset: 3px; }
 #checkout .voucher { margin-top: 16px; font-size: 14px; }
 #checkout .voucher summary { cursor: pointer; }
-#checkout .voucher form { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
-#checkout .voucher input:not([type=checkbox]) { min-width: 0; margin: 0; }
-#checkout .voucher button { min-height: 44px; text-decoration: underline; text-underline-offset: 3px; }
+#checkout .voucher form { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; margin-top: 10px; }
+#checkout .voucher input:not([type=checkbox]) { flex: 1 1 120px; min-width: 0; margin: 0; }
+#checkout .voucher button { white-space: nowrap; flex: none; min-height: 44px; padding-inline: 3px; text-decoration: underline; text-underline-offset: 3px; }
 #checkout .summary-head { margin-top: 14px; }
 #checkout .summary-item { display: grid; gap: 5px; padding: 16px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
 #checkout .summary-item small { margin: 0; font-size: 13px; }
@@ -659,4 +659,101 @@
 @media (prefers-reduced-motion: no-preference) {
   #checkout .working { animation: checkout-pulse 1.2s ease-in-out infinite alternate; }
   @keyframes checkout-pulse { to { opacity: .45; } }
+}
+
+/* Phone entry and country search share the form's native tab order. */
+.phone-line { display: grid; grid-template-columns: auto minmax(0,1fr); align-items: stretch; margin-top: 7px; gap: 8px; }
+#checkout .phone-line input:not([type=checkbox]) { margin: 0; min-width: 0; }
+.dial {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 14px;
+  border: 1px solid var(--outline);
+  border-radius: 14px;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.dial::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border: solid currentColor;
+  border-width: 0 1px 1px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+.dial[aria-expanded=true]::after { transform: translateY(2px) rotate(225deg); }
+#country-menu {
+  margin-top: 8px;
+  border: 1px solid var(--outline);
+  padding: 10px;
+  border-radius: 18px;
+  animation: popup .18s ease both;
+}
+#checkout #country-menu input { margin: 0; color: var(--ink); }
+#country-list { max-height: min(194px, 28dvh); margin-top: 6px; overflow-y: auto; overscroll-behavior: contain; }
+#country-list [role=option] {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+  line-height: 1.3;
+  font-size: 14px;
+  min-height: 42px;
+  border-radius: 10px;
+  padding: 8px 10px;
+  cursor: pointer;
+}
+#country-list [role=option]:is([aria-selected=true], :hover) { background: var(--surface); }
+#country-list span { flex: none; color: var(--muted); }
+
+/* Private booking links */
+#home > header .appearance { margin-left: auto; }
+.my-bookings {
+  background: var(--track);
+  border: 1px solid var(--outline);
+  padding: 0 14px;
+  height: 32px;
+  margin-left: 12px;
+  white-space: nowrap;
+  border-radius: 24px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.my-bookings:hover { background: var(--surface); }
+#booking-history .round { height: 34px; width: 34px; font-size: 20px; }
+#booking-history p { margin: 16px 0 6px; }
+.saved-session { border-top: 1px solid var(--line); padding: 14px 0 4px; margin-top: 14px; }
+.saved-session a {
+  position: relative;
+  display: grid;
+  padding: 4px 30px 4px 0;
+  gap: 5px;
+  color: var(--ink);
+  font-size: 14px;
+  text-decoration: none;
+}
+.saved-session strong { font-size: 16px; }
+.saved-session a::after { content: "↗"; position: absolute; right: 6px; top: 25%; font-size: 21px; }
+.saved-session button { min-height: 34px; font-size: 12px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
+#checkout .summary-item { grid-template-columns: minmax(0, 1fr); }
+.link-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; justify-content: space-between; margin-top: 6px; }
+.link-actions button {
+  padding: 0 14px;
+  min-height: 36px;
+  white-space: nowrap;
+  border: 1px solid var(--outline);
+  border-radius: 20px;
+  font-size: 13px;
+}
+.confirmation-url { display: block; font-size: 13px; color: var(--muted); line-height: 1.5; overflow-wrap: anywhere; user-select: all; }
+.copy-status { font-size: 12px; color: var(--muted); }
+.copy-status:empty { display: none; }
+@media (max-width: 420px) {
+  .my-bookings { font-size: 12px; padding-inline: 10px; margin-left: 8px; height: 30px; }
+}
+@media (max-width: 310px) {
+  #home > header .brand { width: 27vw; }
+  #home > header { padding: 0; }
+  .my-bookings { font-size: 11px; padding-inline: 7px; margin-left: 5px; }
 }

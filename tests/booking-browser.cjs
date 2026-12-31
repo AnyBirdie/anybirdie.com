@@ -16,7 +16,7 @@ before(async () => {
 after(() => browser.close());
 
 async function fixture(t, scenario = {}) {
-  const page = await browser.newPage({ reducedMotion: "reduce", viewport: { width: scenario.mobile ? 360 : 1280, height: 800 } });
+  const page = await browser.newPage({ storageState: scenario.storageState, reducedMotion: "reduce", viewport: { width: scenario.mobile ? 360 : 1280, height: 800 } });
   page.setDefaultTimeout(5000);
   const calls = [], errors = [];
   let items, total, status = "pending";
@@ -149,10 +149,10 @@ test("mobile cart, simultaneous bays, edit exclusion, policy, double submit, los
   await page.waitForSelector("#picker", { state: "hidden" });
   await review();
   await page.uncheck("#checkout [type=checkbox]");
-  await click("#checkout .customer button");
+  await click("#checkout .customer button[type=submit]");
   assert.equal(calls.filter(c => c.endpoint === "/checkouts").length, 0);
   await page.check("#checkout [type=checkbox]");
-  await page.locator("#checkout .customer button").evaluate(button => { button.click(); button.click(); });
+  await page.locator("#checkout .customer button[type=submit]").evaluate(button => { button.click(); button.click(); });
   await page.getByText("Request interrupted").waitFor();
   await page.reload();
   await button("Retry");
@@ -161,6 +161,7 @@ test("mobile cart, simultaneous bays, edit exclusion, policy, double submit, los
   assert.equal(attempts.length, 2);
   assert.deepEqual(attempts[0], attempts[1]);
   assert.deepEqual(attempts[0].body.accepted_policy_ids, ["required"]);
+  assert.equal(attempts[0].body.customer.phone, "+6580000000");
   assert.equal(attempts[0].body.return_url, config.checkout.return_url);
   assert.equal(attempts[0].body.cancel_url, config.checkout.cancel_url);
   assert.equal(attempts[0].body.quote_token, "mock-quote");
@@ -170,6 +171,8 @@ test("mobile cart, simultaneous bays, edit exclusion, policy, double submit, los
   await page.getByText("Booking confirmed — payment at venue").waitFor();
   assert.equal(calls.at(-1).method, "GET");
   await button("Done");
+  await button("My Bookings");
+  assert.equal(await page.locator(".saved-session a").count(), 3);
 });
 
 test("required online payment error stays unconfirmed, Suite extension", async t => {
@@ -244,6 +247,7 @@ test("paid but unavailable multi-session cart shows a full refund, never a parti
   assert.equal(await page.getByText("Manage booking").count(), 0);
   scenario.payment = "refunded";
   await page.getByText("Refund issued").waitFor();
+  assert.equal(await page.evaluate(() => Object.keys(localStorage).some(key => key.includes("booking-link"))), false);
   assert.match(await page.innerText("#checkout"), /Bank posting time varies/);
   assert.equal(calls.filter(c => c.endpoint === "/checkouts").length, 1);
   assert.equal(calls.find(c => c.endpoint === "/quotes").body.items.length, 2);
@@ -360,4 +364,88 @@ test("a superseded date request cannot replace a newer outlet", async t => {
   await page.waitForTimeout(250);
   assert.equal(await page.innerText("#schedule-title"), "Katong");
   assert.equal(await page.locator(".row").count(), 0);
+});
+
+test("narrow voucher controls and searchable phone codes handle national numbers", async t => {
+  const { page, calls, open, select, review, click, button } = await fixture(t, { mobile: true });
+  await open(); await select(); await review();
+  assert.doesNotMatch(await page.innerText("#checkout"), /Quote valid until/);
+  await click(".voucher summary");
+  for (const width of [280, 320, 360]) {
+    await page.setViewportSize({ width, height: 740 });
+    const fits = await page.locator(".voucher button").evaluate(el => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return range.getClientRects().length === 1 && el.getBoundingClientRect().right <= el.form.getBoundingClientRect().right + 1;
+    });
+    assert.ok(fits);
+  }
+  assert.equal(await page.innerText(".dial"), "+65");
+  await click(".dial");
+  await page.fill("#country-menu input", "+44");
+  await page.getByRole("option", {name: /United Kingdom/}).click();
+  assert.equal(await page.innerText(".dial"), "+44");
+  await click(".dial");
+  await page.fill("#country-menu input", "Malay");
+  await page.press("#country-menu input", "Enter");
+  assert.equal(await page.innerText(".dial"), "+60");
+  await page.fill("#phone-number", "012 345 6789");
+  await page.reload();
+  await page.getByText("Review your booking").waitFor();
+  assert.equal(await page.innerText(".dial"), "+60");
+  await page.check("#checkout [type=checkbox]");
+  await button("Confirm booking");
+  await page.getByText(/Booking confirmed/).waitFor();
+  assert.equal(calls.at(-1).body.customer.phone, "+60123456789");
+});
+
+test("private links can be copied, reopened from browser storage and removed locally", async t => {
+  const { page, open, select, review, button } = await fixture(t, { mobile: true });
+  await page.addInitScript(() => Object.defineProperty(navigator, "clipboard", {
+    value: { writeText: async text => { window.copied = text; } }
+  }));
+  await open(); await select(); await review();
+  await button("Confirm booking");
+  await page.getByText(/Booking confirmed/).waitFor();
+  const url = "https://example.invalid/manage/0";
+  assert.equal(await page.innerText(".confirmation-url"), url);
+  await button("Copy link");
+  assert.equal(await page.evaluate(() => window.copied), url);
+  await button("Done");
+  const storageState = await page.context().storageState();
+  assert.doesNotMatch(JSON.stringify(storageState), /mock-private|test@example.invalid|Test Person|6580000000|mock-quote/);
+  const returning = await fixture(t, { mobile: true, storageState });
+  await returning.page.goto(root);
+  await returning.click("#intro");
+  await returning.button("My Bookings");
+  const entry = returning.page.locator(".saved-session a");
+  assert.match(await entry.innerText(), /Kitchener/);
+  assert.equal(await entry.getAttribute("href"), url);
+  await returning.page.context().route("https://example.invalid/**", route => route.fulfill({body:"Management page"}));
+  const popup = returning.page.context().waitForEvent("page");
+  await entry.click();
+  const management = await popup;
+  await management.waitForURL(url);
+  await management.close();
+  returning.page.once("dialog", d => d.accept());
+  await returning.button("Remove from this browser");
+  await returning.page.getByText(/No bookings saved/).waitFor();
+  assert.equal(returning.calls.length, 0);
+});
+
+test("blocked storage and clipboard leave the private URL available for manual copy", async t => {
+  const { page, open, select, review, button } = await fixture(t);
+  await page.addInitScript(() => {
+    const setItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function(key, value) {
+      if (this === localStorage) throw new Error("Storage blocked");
+      return setItem.call(this, key, value);
+    };
+    Object.defineProperty(navigator, "clipboard", {value: undefined});
+  });
+  await open(); await select(); await review(); await button("Confirm booking");
+  await page.getByText(/couldn’t save every link/).waitFor();
+  await button("Copy link");
+  await page.getByText(/Link selected/).waitFor();
+  assert.equal(await page.evaluate(() => getSelection().toString()), "https://example.invalid/manage/0");
 });

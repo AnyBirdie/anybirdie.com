@@ -36,6 +36,12 @@ After quote review, `POST /checkouts` sends the customer details, policy accepta
 
 Pending checkout reserves no resources, class seats or voucher value. HyperScheduling verifies payment and checks the entire cart again before confirmation. If the paid cart cannot be confirmed, the service initiates a full refund. The site shows the refund status and checkout reference. Use **Resume payment** or **Cancel checkout** for an unpaid attempt. Use the private management links for confirmed bookings.
 
+### Phone entry and My Bookings
+
+The optional phone field defaults to Singapore (+65). Search the country selector by name or calling code. The site uses the local libphonenumber-js 1.13.19 browser bundle in `assets/vendor/libphonenumber-min.js` to parse local and international numbers. The bundle includes its licenses and the standalone export embeds it.
+
+After confirmation, each session displays its private HyperScheduling management URL and a copy button. **My Bookings** saves those links and session summaries in local storage on this browser and site origin. Anyone using that browser profile can open them. Customer contact details, notes and checkout tokens are excluded from the saved list. Removing a link from the browser leaves the actual booking unchanged. Use the HyperScheduling link for the current status or to manage a booking.
+
 ### Recovery
 
 Session storage in the original browser tab holds private capabilities and the exact request body and key for each in-flight operation. Keep the tab open and never include session contents in logs. Retry interrupted operations using the original request. Refresh and return use the private checkout status endpoint, with five follow-up checks for pending payments or refunds. A missing token requires the original tab or help from AnyBirdie.
