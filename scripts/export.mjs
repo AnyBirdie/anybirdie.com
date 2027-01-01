@@ -4,7 +4,7 @@ import { extname } from "node:path";
 
 const root = new URL("../", import.meta.url);
 const source = path => readFileSync(new URL(path, root), "utf8").replaceAll("\r\n", "\n");
-const types = { ".svg": "image/svg+xml", ".jpg": "image/jpeg", ".webp": "image/webp", ".png": "image/png", ".woff2": "font/woff2" };
+const types = { ".svg": "image/svg+xml", ".jpg": "image/jpeg", ".webp": "image/webp", ".png": "image/png", ".woff2": "font/woff2", ".js": "text/javascript" };
 const license = source("assets/fonts/quicksand-LICENSE.txt");
 
 function inlineAssets(text) {

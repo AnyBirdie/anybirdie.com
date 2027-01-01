@@ -118,11 +118,19 @@ test("email and leading-zero PIN import all pages, group and reload without anot
   assert.equal((await cache()).items.length, 6);
   const stored = await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]));
   assert.doesNotMatch(stored, /customer@|lookup-secret|unwanted-data|"pin"|lookup_token/);
-  const order = () => page.locator(".library-row").evaluateAll(rows => rows.map(el => el.dataset.booking));
-  assert.deepEqual(await order(), ["now", "next", "later", "cancelled", "past", "old"]);
-  assert.equal(await page.locator(".library-row:visible").count(), 3);
+  const order = () => page.locator(".library-row:visible").evaluateAll(rows => rows.map(el => el.dataset.booking));
+  assert.deepEqual(await order(), ["now", "next", "later"]);
+  await page.getByRole("tab", { name: "Past" }).click();
+  assert.deepEqual(await order(), ["past", "old"]);
   await page.click(".library-groups summary");
-  assert.equal(await page.locator(".library-row:visible").count(), 6);
+  assert.deepEqual(await order(), ["past", "old", "cancelled"]);
+  await click("Search saved bookings");
+  await page.fill(".library-groups input", "Katong old");
+  assert.deepEqual(await order(), ["old"]);
+  await page.getByRole("tab", { name: "Past" }).press("ArrowLeft");
+  assert.deepEqual(await order(), []);
+  await page.fill(".library-groups input", "next");
+  assert.deepEqual(await order(), ["next"]);
   await fits();
   await page.reload(); await imported();
   assert.equal(calls.length, 3);
@@ -232,11 +240,45 @@ test("searches retain original confirmation links until the customer forgets the
   await page.waitForSelector(".saved-session a");
   await search(); await page.waitForSelector(".library-groups");
   assert.equal(await page.getAttribute(".saved-session a", "href"), "https://example.invalid/manage/original");
+  await page.locator('.saved-session [title="Invoice"]').click();
+  const href = await page.getByText("Request invoice by email").getAttribute("href");
+  assert.match(href, /^mailto:team@anybirdie.com/);
+  assert.doesNotMatch(href, /example.invalid|manage|https/);
+  await page.click("#library-content .library-link");
   page.once("dialog", d => d.accept());
   await click("Forget saved bookings");
   await page.waitForSelector("#lookup-pin");
   assert.equal(await cache(), null);
   assert.equal(await page.evaluate(key => localStorage.getItem(key), key), null);
+});
+
+test("PDF invoices use the fresh session price and payment status in both tabs", async t => {
+  const { page, scenario, calls, search, imported, fits } = await fixture(t, 320);
+  const invoiceText = require("./invoice-assert.cjs");
+  await search(); await imported();
+  assert.doesNotMatch(await page.innerText("#booking-history"), /Each search adds|Anyone using this browser|Private confirmations/);
+  scenario.details = { price_minor: 1795, payment_status: "paid" };
+  await page.locator('[data-booking="next"] + .library-icon').click();
+  const next = await invoiceText(page);
+  assert.equal(calls.at(-1).id, "next");
+  assert.match(next, /AB-next/);
+  assert.match(next, /SGD 17\.95/);
+  assert.match(next, /\nPaid\n/);
+  await fits();
+  await page.click("#library-content .library-link");
+  await page.getByRole("tab", { name: "Past" }).click();
+  scenario.details = { price_minor: 0, payment_status: "pay_at_venue" };
+  await page.click('[data-booking="old"]');
+  const old = await invoiceText(page);
+  assert.match(old, /AB-old/);
+  assert.match(old, /SGD 0\.00/);
+  assert.doesNotMatch(old, /\nPaid\n/);
+  await page.click("#library-content .library-link");
+  await page.click(".library-groups summary");
+  await page.click('[data-booking="cancelled"]');
+  const cancelled = await invoiceText(page);
+  assert.match(cancelled, /CANCELLED/);
+  assert.match(cancelled, /Original session total/);
 });
 
 test("rescheduling uses the server pair and version, preserves import time and survives a lost response", async t => {
@@ -299,6 +341,7 @@ test("server permissions, explicit cancellation and stale edit recovery", async 
   assert.notEqual(calls.at(-1).key, previous.key);
   assert.equal((await cache()).items.find(b => b.id === "later").status, "cancelled");
   assert.equal(await page.isVisible('[data-booking="later"]'), false);
+  await page.getByRole("tab", { name: "Past" }).click();
   await page.click(".library-groups summary");
   assert.equal(await page.isVisible('[data-booking="later"]'), true);
 });

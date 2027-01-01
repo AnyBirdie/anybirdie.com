@@ -214,6 +214,10 @@ class BookingAPI {
       quote_id, quote_token, customer: flow.customer, accepted_policy_ids: flow.accepted, ...flow.callbacks
     }, result => ({
       ...this.checkoutChanges(flow, result),
+      // Retain the accepted per-session prices through payment and reload.
+      // A voucher or a fresh quote may have changed the initial calendar price.
+      sessionPrices: flow.quote.items.map(({ service_id, start_time, end_time, price_minor, currency }) =>
+        ({ service_id, start_time, end_time, price_minor, currency })),
       quote: null, voucher: null, quotedVoucher: null, accepted: []
     }));
   }

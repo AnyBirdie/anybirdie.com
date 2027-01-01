@@ -181,6 +181,13 @@ test("mobile cart, simultaneous bays, edit exclusion, policy, double submit, los
   await button("Done");
   await button("My Bookings");
   assert.equal(await page.locator(".saved-session a").count(), 3);
+  // The fixed noon fixtures can be over by the time the test runs in Singapore.
+  if (!await page.locator(".saved-session").first().isVisible()) await page.click("#tab-past");
+  await page.locator('.saved-session [title="Invoice"]').first().click();
+  const pdf = await require("./invoice-assert.cjs")(page);
+  assert.match(pdf, /SGD 45\.00/);
+  assert.match(pdf, /Payment at venue/);
+  assert.doesNotMatch(pdf, /SGD 135\.00|SGD 50\.00|\nPaid\n/);
 });
 
 test("required online payment error stays unconfirmed, Suite extension", async t => {
@@ -429,6 +436,7 @@ test("private links can be copied, reopened from browser storage and removed loc
   await returning.click("#intro");
   await returning.button("My Bookings");
   const entry = returning.page.locator(".saved-session a");
+  if (!await entry.isVisible()) await returning.page.click("#tab-past");
   assert.match(await entry.innerText(), /Kitchener/);
   assert.equal(await entry.getAttribute("href"), url);
   await returning.page.context().route("https://example.invalid/**", route => route.fulfill({body:"Management page"}));

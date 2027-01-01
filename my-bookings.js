@@ -7,7 +7,8 @@ const myBookings = (() => {
   const content = get("#library-content");
   const title = get("#history-title");
   const storage = get("#library-storage");
-  let pending, clock, onList = false;
+  let pending, clock, refreshList;
+  let selectedTab = "upcoming", query = "", searchOpen = false;
 
   function add(parent, tag, text, style) {
     const node = document.createElement(tag);
@@ -28,12 +29,13 @@ const myBookings = (() => {
     pending?.abort();
     pending = null;
     clearTimeout(clock);
+    refreshList = null;
     content.replaceChildren();
   }
 
   function screen(heading) {
     stop();
-    onList = heading === "My Bookings";
+    const onList = heading === "My Bookings";
     title.textContent = heading;
     dialog.scrollTop = 0;
     title.focus({ preventScroll: true });
@@ -48,12 +50,13 @@ const myBookings = (() => {
     return note;
   }
 
-  function save(venue, line, booking, url) {
+  function save(venue, line, booking, url, price, payment_status) {
     const { start_time, end_time, bay, mode, minutes, setup } = line;
     try {
       // A fresh status check updates the same entry, even after a page reload.
       localStorage.setItem(prefix + (booking.id || line.id),
-        JSON.stringify({ venue, start_time, end_time, bay, mode, minutes, setup, url }));
+        JSON.stringify({ venue, start_time, end_time, bay, mode, minutes, setup, url,
+          booking_id: booking.id, price_minor: price?.price_minor, currency: price?.currency, payment_status }));
       return true;
     } catch {
       return false;
@@ -71,47 +74,14 @@ const myBookings = (() => {
         const url = new URL(line.url);
         if (url.protocol !== "https:" || url.username || url.password || url.searchParams.has("checkout_token") ||
             !Object.hasOwn(labels, line.venue) || !(Date.parse(line.start_time) < Date.parse(line.end_time))) continue;
-        saved.push({ key, line });
+        saved.push({
+          id: key.slice(prefix.length), status: "confirmed", service_name: labels[line.venue] + " · " + displaySetup(line),
+          start_time: line.start_time, end_time: line.end_time, price_minor: line.price_minor, currency: line.currency,
+          payment_status: line.payment_status, original: { key, url: url.href, bookingId: line.booking_id }
+        });
       } catch { /* Ignore a malformed record without dropping other bookings. */ }
     }
-    const now = Date.now();
-    return saved.sort((a, b) => {
-      const pastA = Date.parse(a.line.end_time) < now, pastB = Date.parse(b.line.end_time) < now;
-      if (pastA !== pastB) return pastA ? 1 : -1;
-      const delta = Date.parse(a.line.start_time) - Date.parse(b.line.start_time);
-      return pastA ? -delta : delta;
-    });
-  }
-
-  function confirmations(saved) {
-    const list = add(content, "section", "", "original-links");
-    add(list, "h3", "Private confirmations");
-    add(list, "p", "Open each original link in HyperScheduling to set or reset your PIN. Keep a copy somewhere safe.");
-    for (const { key, line } of saved) {
-      const item = document.createElement("div");
-      item.className = "saved-session";
-      const link = document.createElement("a");
-      link.href = line.url;
-      link.target = "_blank";
-      link.rel = "noopener noreferrer";
-      const date = pretty(lineKey(line).slice(0, 10), { day: "numeric", month: "short", year: "numeric" });
-      const heading = document.createElement("strong");
-      heading.textContent = labels[line.venue] + " · " + date;
-      const setup = document.createElement("span");
-      setup.textContent = displaySetup(line);
-      const time = document.createElement("span");
-      time.textContent = lineRange(line) + " SGT";
-      link.append(heading, setup, time);
-      const remove = document.createElement("button");
-      remove.textContent = "Remove from this browser";
-      remove.onclick = () => {
-        if (!confirm("Remove this private link from this browser? Your booking will stay active.")) return;
-        try { localStorage.removeItem(key); render(); }
-        catch { storage.textContent = "We couldn’t remove this link. Please check browser storage."; }
-      };
-      item.append(link, remove);
-      list.append(item);
-    }
+    return saved;
   }
 
   function clearLinks() {
@@ -123,6 +93,7 @@ const myBookings = (() => {
 
   function forget() {
     stop();
+    resetFilters();
     let failed = false;
     try { library.forget(); clearLinks(); }
     catch { failed = true; }
@@ -147,7 +118,6 @@ const myBookings = (() => {
   function lookupForm(hasBookings) {
     const root = add(content, hasBookings ? "details" : "section", "", "lookup");
     if (hasBookings) add(root, "summary", "Find bookings");
-    add(root, "p", "Each search adds bookings linked to that PIN. If you used another PIN, search again to add those bookings too.");
     const form = add(root, "form");
     form.autocomplete = "off";
     const modes = add(form, "div", "", "lookup-method");
@@ -180,7 +150,6 @@ const myBookings = (() => {
     const note = status(form);
     const submit = add(form, "button", "Find my bookings", "solid");
     submit.type = "submit";
-    add(form, "p", "Anyone using this browser can manage saved bookings. Use Forget saved bookings to clear them on this device.", "library-small");
     form.onsubmit = async event => {
       event.preventDefault();
       if (pending || !form.reportValidity()) return;
@@ -196,6 +165,7 @@ const myBookings = (() => {
       try {
         const matches = await library.lookup(credentials, controller.signal);
         if (controller.signal.aborted) return;
+        if (matches) resetFilters();
         render(matches ? "" : "No bookings are linked to this PIN yet. Set a PIN through your original HyperScheduling link.");
       } catch (error) {
         if (controller.signal.aborted) return;
@@ -214,33 +184,139 @@ const myBookings = (() => {
     return day + " · " + lineRange(booking);
   }
 
-  function groups(list) {
-    clearTimeout(clock);
-    const open = list.querySelector("details")?.open;
-    const focused = document.activeElement?.dataset.booking;
-    const { current, upcoming, history } = HyperSchedulingBookings.groupBookings(library.data.items);
-    list.replaceChildren();
-    for (const [label, rows] of [["Happening now", current], ["Upcoming bookings", upcoming], ["History", history]]) {
-      if (!rows.length) continue;
-      const past = rows === history;
-      const section = add(list, past ? "details" : "section");
-      if (past) section.open = !!open;
-      const heading = add(section, past ? "summary" : "h3", label);
-      add(heading, "span", rows.length.toString(), "library-count");
-      for (const booking of rows) {
-        const row = button(section, "", () => load(booking), "library-row");
-        row.dataset.booking = booking.id;
-        add(row, "strong", booking.service_name);
-        add(row, "span", timeLabel(booking));
-        if (booking.status === "cancelled") add(row, "small", "Cancelled");
-        if (row.dataset.booking === focused) row.focus({ preventScroll: true });
+  function resetFilters() {
+    selectedTab = "upcoming";
+    query = "";
+    searchOpen = false;
+  }
+
+  function icon(parent, name, path, click) {
+    const control = button(parent, "", click, "library-icon");
+    control.title = name;
+    control.setAttribute("aria-label", name);
+    control.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="' + path + '"/></svg>';
+    return control;
+  }
+
+  function sessionRow(parent, booking, live) {
+    const { original } = booking;
+    const item = add(parent, "div", "", original ? "library-item saved-session" : "library-item");
+    const row = original ? add(item, "a", "", "library-row")
+      : button(item, "", () => load(booking), "library-row");
+    if (original) {
+      row.href = original.url;
+      row.rel = "noopener noreferrer";
+      row.target = "_blank";
+    }
+    row.dataset.booking = booking.id;
+    if (live) add(row, "small", "Happening now", "session-live");
+    add(row, "strong", booking.service_name);
+    add(row, "span", timeLabel(booking));
+    if (booking.status === "cancelled") add(row, "small", "Cancelled");
+    const action = icon(item, "Invoice for " + booking.service_name,
+      "M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8l-5-5ZM14 3v5h5M9 12h6M9 16h4",
+      () => original ? invoiceScreen(booking) : load(booking, true));
+    action.title = "Invoice";
+    if (original) icon(item, "Remove from this browser", "M7 7l10 10M7 17 17 7", () => {
+      if (!confirm("Remove this private link from this browser? Your booking will stay active.")) return;
+      try { localStorage.removeItem(original.key); render(); }
+      catch { storage.textContent = "We couldn’t remove this link. Please check browser storage."; }
+    });
+  }
+
+  function browse(links) {
+    const root = add(content, "section", "", "library-groups");
+    const bar = add(root, "div", "", "library-toolbar");
+    const tabs = add(bar, "div", "", "library-tabs");
+    tabs.setAttribute("role", "tablist");
+    tabs.setAttribute("aria-label", "Booking dates");
+    const toggle = icon(bar, "Search saved bookings", "M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5", () => {
+      searchOpen = !searchOpen;
+      toggle.setAttribute("aria-expanded", searchOpen);
+      input.hidden = !searchOpen;
+      if (searchOpen) input.focus();
+      else { input.value = query = ""; refresh(); }
+    });
+    toggle.setAttribute("aria-expanded", searchOpen);
+    const input = add(root, "input");
+    input.hidden = !searchOpen;
+    input.type = "search";
+    input.autocomplete = "off";
+    input.placeholder = "Search venue, session or date";
+    input.setAttribute("aria-label", "Filter saved bookings");
+    input.value = query;
+    input.oninput = () => { query = input.value; refresh(); };
+    const panels = {};
+    for (const name of ["upcoming", "past"]) {
+      const tab = button(tabs, name === "past" ? "Past" : "Upcoming", () => select(name), "");
+      tab.setAttribute("role", "tab");
+      tab.id = "tab-" + name;
+      const panel = panels[name] = add(root, "div", "", "library-panel");
+      panel.id = "sessions-" + name;
+      panel.setAttribute("role", "tabpanel");
+      panel.setAttribute("aria-labelledby", tab.id);
+      tab.setAttribute("aria-controls", panel.id);
+      tab.onkeydown = event => {
+        if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+        event.preventDefault();
+        const next = event.key === "Home" ? "upcoming" : event.key === "End" ? "past" :
+          selectedTab === "upcoming" ? "past" : "upcoming";
+        select(next);
+        get("#tab-" + next).focus();
+      };
+    }
+    function select(name) {
+      selectedTab = name;
+      for (const [key, panel] of Object.entries(panels)) {
+        const current = key === name;
+        panel.hidden = !current;
+        const tab = get("#tab-" + key);
+        tab.setAttribute("aria-selected", current);
+        tab.tabIndex = current ? 0 : -1;
       }
     }
-    const now = Date.now();
-    let next = Infinity;
-    for (const row of current) next = Math.min(next, Date.parse(row.end_time));
-    if (upcoming.length) next = Math.min(next, Date.parse(upcoming[0].start_time));
-    if (Number.isFinite(next)) clock = setTimeout(() => groups(list), Math.min(2147483647, Math.max(10, next - now + 5)));
+    function refresh() {
+      clearTimeout(clock);
+      const focused = document.activeElement?.dataset.booking;
+      const imported = library.data?.items || [];
+      const ids = new Set(imported.map(row => row.id));
+      const urls = new Set(imported.map(row => row.manage_url));
+      const sessions = imported.concat(links.filter(row => !ids.has(row.id) && !urls.has(row.original.url)));
+      const now = Date.now();
+      const { current, upcoming, history } = HyperSchedulingBookings.groupBookings(sessions, now);
+      const expanded = panels.past.querySelector("details")?.open;
+      for (const panel of Object.values(panels)) panel.replaceChildren();
+      const words = query.toLowerCase().trim().split(/\s+/);
+      function matches(row) {
+        if (!query) return true;
+        const text = [row.service_name, row.id, row.status, timeLabel(row), localStamp(row.start_time),
+          ...(row.places || []).map(place => place.name)].join(" ").toLowerCase();
+        return words.every(word => text.includes(word));
+      }
+      for (const row of current.filter(matches)) sessionRow(panels.upcoming, row, true);
+      for (const row of upcoming.filter(matches)) sessionRow(panels.upcoming, row);
+      const cancelled = [];
+      for (const row of history.filter(matches)) {
+        if (row.status === "cancelled") cancelled.push(row);
+        else sessionRow(panels.past, row);
+      }
+      if (cancelled.length) {
+        const section = add(panels.past, "details");
+        section.open = !!expanded || !!query;
+        add(section, "summary", "Cancelled (" + cancelled.length + ")");
+        for (const row of cancelled) sessionRow(section, row);
+      }
+      for (const [name, panel] of Object.entries(panels)) {
+        if (!panel.children.length) add(panel, "p", query ? "No matching bookings." : "No " + name + " bookings.");
+      }
+      if (focused) [...root.querySelectorAll("[data-booking]")].find(el => el.dataset.booking === focused)?.focus({ preventScroll: true });
+      let next = upcoming.length ? Date.parse(upcoming[0].start_time) : Infinity;
+      for (const row of current) next = Math.min(next, Date.parse(row.end_time));
+      if (Number.isFinite(next)) clock = setTimeout(refresh, Math.min(2147483647, Math.max(10, next - now + 5)));
+    }
+    select(selectedTab);
+    refreshList = refresh;
+    refresh();
   }
 
   function render(message) {
@@ -255,8 +331,7 @@ const myBookings = (() => {
       add(content, "p", "Last imported " + when + " SGT", "library-small");
     } else if (!links.length && !message) add(content, "p", "No bookings saved here yet.");
     lookupForm(!!saved?.items.length || links.length > 0);
-    if (saved) groups(add(content, "div", "", "library-groups"));
-    if (links.length) confirmations(links);
+    if (saved?.items.length || links.length) browse(links);
     if (links.length || saved) button(content, "Forget saved bookings", () => {
       if (confirm("Remove private links and saved bookings from this browser? Your actual bookings won’t change.")) forget();
     }, "library-link forget-bookings");
@@ -303,9 +378,51 @@ const myBookings = (() => {
     }
   }
 
-  function load(booking) {
-    screen("Booking details");
-    request(booking, "read", null, details);
+  function load(booking, invoice = false) {
+    screen(invoice ? "Session invoice" : "Booking details");
+    request(booking, "read", null, invoice ? invoiceScreen : details);
+  }
+
+  function invoiceScreen(booking) {
+    screen("Session invoice");
+    summary(booking);
+    invoiceControl(booking, "solid");
+  }
+
+  function invoiceControl(booking, style) {
+    if (!sessionInvoice.hasAmount(booking)) {
+      if (booking.original) add(content, "p", "Find this booking with your PIN to retrieve its price.");
+      const request = add(content, "a", "Request invoice by email", "library-link");
+      const reference = booking.original ? booking.original.bookingId : booking.id;
+      const body = ["Please send me an invoice for this AnyBirdie session.", booking.service_name,
+        timeLabel(booking) + " SGT", reference && "Booking " + reference].filter(Boolean).join("\n");
+      request.href = "mailto:team@anybirdie.com?subject=Session%20invoice&body=" + encodeURIComponent(body);
+      return;
+    }
+    const download = button(content, "Download invoice", async () => {
+      if (download.disabled) return;
+      download.disabled = true;
+      download.textContent = "Preparing PDF…";
+      download.classList.add("working");
+      note.textContent = "";
+      try {
+        const file = await sessionInvoice.generate(booking);
+        if (!download.isConnected || !dialog.open) return;
+        const url = URL.createObjectURL(file);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "AnyBirdie-invoice-" + booking.id.replace(/[^a-zA-Z0-9_-]/g, "") + ".pdf";
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+      } catch {
+        note.textContent = "Couldn’t prepare the invoice. Please try again.";
+      } finally {
+        download.disabled = false;
+        download.textContent = "Download invoice";
+        download.classList.remove("working");
+      }
+    }, style);
+    const note = status(content);
   }
 
   function summary(booking) {
@@ -322,14 +439,20 @@ const myBookings = (() => {
   function details(booking) {
     screen("Booking details");
     summary(booking);
+    invoiceControl(booking, "library-secondary");
     if (booking.status === "confirmed") {
       if (booking.rescheduling.allowed) button(content, "Reschedule", () => reschedule(booking), "solid");
       else add(content, "p", "Rescheduling unavailable" + reason(booking.rescheduling));
       if (booking.cancellation.allowed) button(content, "Cancel booking", () => confirmChange(booking), "library-secondary");
       else add(content, "p", "Cancellation unavailable" + reason(booking.cancellation));
     }
+    let address = booking.manage_url;
     try {
-      const url = new URL(booking.manage_url);
+      const saved = entries().find(row => row.id === booking.id);
+      if (saved) address = saved.original.url;
+    } catch { /* The booking response still supplies the private link. */ }
+    try {
+      const url = new URL(address);
       if (url.protocol !== "https:" || url.username || url.password || url.searchParams.has("checkout_token")) return;
       const link = add(content, "a", "Open in HyperScheduling ↗", "library-link");
       link.href = url.href;
@@ -393,7 +516,7 @@ const myBookings = (() => {
     if (pending) return;
     screen("Booking details");
     request(booking, action, slot, updated => {
-      if (action === "cancel" && updated.status === "cancelled") return render("Booking cancelled. You’ll find it in History.");
+      if (action === "cancel" && updated.status === "cancelled") return render("Booking cancelled. See Past for details.");
       if (action === "reschedule" && updated.status === "confirmed" &&
           Date.parse(updated.start_time) === Date.parse(slot.start) && Date.parse(updated.end_time) === Date.parse(slot.end)) {
         return render("Booking rescheduled to " + timeLabel(updated) + " SGT.");
@@ -404,6 +527,7 @@ const myBookings = (() => {
 
   function open() {
     if (dialog.open) return;
+    resetFilters();
     library.read();
     dialog.showModal();
     render();
@@ -436,10 +560,7 @@ const myBookings = (() => {
     if (event.persisted && dialog.open) { library.read(); render(); }
   });
   document.addEventListener("visibilitychange", () => {
-    if (!document.hidden && dialog.open && onList && library.data) {
-      const list = content.querySelector(".library-groups");
-      if (list) groups(list);
-    }
+    if (!document.hidden && dialog.open) refreshList?.();
   });
   window.addEventListener("anybirdie:signout", forget);
   if (location.hash === route) open();

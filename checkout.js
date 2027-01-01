@@ -302,7 +302,9 @@ const bookingCheckout = (() => {
       if (!url) continue;
       privateLink(item, url);
       linked++;
-      if (myBookings.save(flow.venue, line, booking, url)) saved++;
+      const price = flow.sessionPrices?.find(item => item.service_id === booking.service_id &&
+        Date.parse(item.start_time) === Date.parse(booking.start_time) && Date.parse(item.end_time) === Date.parse(booking.end_time));
+      if (myBookings.save(flow.venue, line, booking, url, price, checkout.payment_status)) saved++;
     }
     if (saved) add("p", "Saved to My Bookings in this browser. Anyone using this browser can open the links.");
     if (saved < linked) add("p", "We couldn’t save every link in this browser. Copy your links before closing.");
