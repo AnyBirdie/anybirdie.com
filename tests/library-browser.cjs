@@ -237,10 +237,14 @@ test("searches retain original confirmation links until the customer forgets the
     url: "https://example.invalid/manage/original"
   }]);
   await page.reload();
-  await page.waitForSelector(".saved-session a");
-  await search(); await page.waitForSelector(".library-groups");
-  assert.equal(await page.getAttribute(".saved-session a", "href"), "https://example.invalid/manage/original");
-  await page.locator('.saved-session [title="Invoice"]').click();
+  await page.waitForSelector('[data-booking="original"]');
+  await search(); await page.waitForSelector('[data-booking="next"]');
+  // Locally saved and imported sessions have the same single action.
+  assert.equal(await page.locator("#sessions-upcoming button").count(), 4);
+  assert.equal(await page.locator(".library-panel .library-icon, .library-panel a").count(), 0);
+  await page.click('[data-booking="original"]');
+  assert.equal(await page.innerText("#history-title"), "Booking details");
+  assert.equal(await page.getByRole("link", { name: /Open in HyperScheduling/ }).getAttribute("href"), "https://example.invalid/manage/original");
   const href = await page.getByText("Request invoice by email").getAttribute("href");
   assert.match(href, /^mailto:team@anybirdie.com/);
   assert.doesNotMatch(href, /example.invalid|manage|https/);
@@ -258,7 +262,7 @@ test("PDF invoices use the fresh session price and payment status in both tabs",
   await search(); await imported();
   assert.doesNotMatch(await page.innerText("#booking-history"), /Each search adds|Anyone using this browser|Private confirmations/);
   scenario.details = { price_minor: 1795, payment_status: "paid" };
-  await page.locator('[data-booking="next"] + .library-icon').click();
+  await page.click('[data-booking="next"]');
   const next = await invoiceText(page);
   assert.equal(calls.at(-1).id, "next");
   assert.match(next, /AB-next/);

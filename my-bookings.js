@@ -199,29 +199,12 @@ const myBookings = (() => {
   }
 
   function sessionRow(parent, booking, live) {
-    const { original } = booking;
-    const item = add(parent, "div", "", original ? "library-item saved-session" : "library-item");
-    const row = original ? add(item, "a", "", "library-row")
-      : button(item, "", () => load(booking), "library-row");
-    if (original) {
-      row.href = original.url;
-      row.rel = "noopener noreferrer";
-      row.target = "_blank";
-    }
+    const row = button(parent, "", () => load(booking), "library-row");
     row.dataset.booking = booking.id;
     if (live) add(row, "small", "Happening now", "session-live");
     add(row, "strong", booking.service_name);
     add(row, "span", timeLabel(booking));
     if (booking.status === "cancelled") add(row, "small", "Cancelled");
-    const action = icon(item, "Invoice for " + booking.service_name,
-      "M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8l-5-5ZM14 3v5h5M9 12h6M9 16h4",
-      () => original ? invoiceScreen(booking) : load(booking, true));
-    action.title = "Invoice";
-    if (original) icon(item, "Remove from this browser", "M7 7l10 10M7 17 17 7", () => {
-      if (!confirm("Remove this private link from this browser? Your booking will stay active.")) return;
-      try { localStorage.removeItem(original.key); render(); }
-      catch { storage.textContent = "We couldn’t remove this link. Please check browser storage."; }
-    });
   }
 
   function browse(links) {
@@ -378,18 +361,13 @@ const myBookings = (() => {
     }
   }
 
-  function load(booking, invoice = false) {
-    screen(invoice ? "Session invoice" : "Booking details");
-    request(booking, "read", null, invoice ? invoiceScreen : details);
+  function load(booking) {
+    if (booking.original) return details(booking);
+    screen("Booking details");
+    request(booking, "read", null, details);
   }
 
-  function invoiceScreen(booking) {
-    screen("Session invoice");
-    summary(booking);
-    invoiceControl(booking, "solid");
-  }
-
-  function invoiceControl(booking, style) {
+  function invoiceControl(booking) {
     if (!sessionInvoice.hasAmount(booking)) {
       if (booking.original) add(content, "p", "Find this booking with your PIN to retrieve its price.");
       const request = add(content, "a", "Request invoice by email", "library-link");
@@ -421,7 +399,7 @@ const myBookings = (() => {
         download.textContent = "Download invoice";
         download.classList.remove("working");
       }
-    }, style);
+    }, "library-secondary");
     const note = status(content);
   }
 
@@ -439,18 +417,20 @@ const myBookings = (() => {
   function details(booking) {
     screen("Booking details");
     summary(booking);
-    invoiceControl(booking, "library-secondary");
-    if (booking.status === "confirmed") {
+    invoiceControl(booking);
+    if (!booking.original && booking.status === "confirmed") {
       if (booking.rescheduling.allowed) button(content, "Reschedule", () => reschedule(booking), "solid");
       else add(content, "p", "Rescheduling unavailable" + reason(booking.rescheduling));
       if (booking.cancellation.allowed) button(content, "Cancel booking", () => confirmChange(booking), "library-secondary");
       else add(content, "p", "Cancellation unavailable" + reason(booking.cancellation));
     }
-    let address = booking.manage_url;
-    try {
-      const saved = entries().find(row => row.id === booking.id);
-      if (saved) address = saved.original.url;
-    } catch { /* The booking response still supplies the private link. */ }
+    let address = booking.original?.url || booking.manage_url;
+    if (!booking.original) {
+      try {
+        const saved = entries().find(row => row.id === booking.id);
+        if (saved) address = saved.original.url;
+      } catch { /* The booking response still supplies the private link. */ }
+    }
     try {
       const url = new URL(address);
       if (url.protocol !== "https:" || url.username || url.password || url.searchParams.has("checkout_token")) return;
@@ -459,6 +439,11 @@ const myBookings = (() => {
       link.target = "_blank";
       link.rel = "noopener noreferrer";
     } catch { /* A missing fallback URL does not prevent API management. */ }
+    if (booking.original) button(content, "Remove from this browser", () => {
+      if (!confirm("Remove this private link from this browser? Your booking will stay active.")) return;
+      try { localStorage.removeItem(booking.original.key); render(); }
+      catch { storage.textContent = "We couldn’t remove this link. Please check browser storage."; }
+    }, "library-link remove-saved-link");
   }
 
   function reason(rule) {

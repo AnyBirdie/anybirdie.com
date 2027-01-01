@@ -180,10 +180,10 @@ test("mobile cart, simultaneous bays, edit exclusion, policy, double submit, los
   assert.equal(calls.at(-1).method, "GET");
   await button("Done");
   await button("My Bookings");
-  assert.equal(await page.locator(".saved-session a").count(), 3);
+  assert.equal(await page.locator(".library-row").count(), 3);
   // The fixed noon fixtures can be over by the time the test runs in Singapore.
-  if (!await page.locator(".saved-session").first().isVisible()) await page.click("#tab-past");
-  await page.locator('.saved-session [title="Invoice"]').first().click();
+  if (!await page.locator(".library-row").first().isVisible()) await page.click("#tab-past");
+  await page.locator(".library-row").first().click();
   const pdf = await require("./invoice-assert.cjs")(page);
   assert.match(pdf, /SGD 45\.00/);
   assert.match(pdf, /Payment at venue/);
@@ -435,13 +435,15 @@ test("private links can be copied, reopened from browser storage and removed loc
   await returning.page.goto(root);
   await returning.click("#intro");
   await returning.button("My Bookings");
-  const entry = returning.page.locator(".saved-session a");
+  const entry = returning.page.locator(".library-row");
   if (!await entry.isVisible()) await returning.page.click("#tab-past");
   assert.match(await entry.innerText(), /Kitchener/);
-  assert.equal(await entry.getAttribute("href"), url);
+  await entry.click();
+  const link = returning.page.getByRole("link", { name: /Open in HyperScheduling/ });
+  assert.equal(await link.getAttribute("href"), url);
   await returning.page.context().route("https://example.invalid/**", route => route.fulfill({body:"Management page"}));
   const popup = returning.page.context().waitForEvent("page");
-  await entry.click();
+  await link.click();
   const management = await popup;
   await management.waitForURL(url);
   await management.close();

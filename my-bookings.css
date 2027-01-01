@@ -60,7 +60,7 @@
   border-radius: 18px;
   font-size: 14px;
 }
-.library-toolbar, .library-tabs, .library-item { display: flex; align-items: center; }
+.library-toolbar, .library-tabs { display: flex; align-items: center; }
 .library-toolbar { margin: 18px 0 12px; gap: 10px; }
 .library-tabs {
   position: relative;
@@ -101,11 +101,10 @@
 .library-icon:hover, .library-icon[aria-expanded=true] { color: var(--ink); background: var(--outline); }
 .library-toolbar .library-icon { border: 1px solid var(--outline); width: 46px; height: 46px; }
 .library-panel { margin-top: 12px; }
-.library-item, .booking-summary {
+.library-row, .booking-summary {
   position: relative;
   margin-top: 8px;
   width: 100%;
-  padding-right: 8px;
   border-radius: 18px;
   background: var(--surface);
   text-align: left;
@@ -113,18 +112,14 @@
   line-height: 1.45;
 }
 .library-row {
-  position: relative;
   display: grid;
   gap: 5px;
   min-width: 0;
-  flex: 1;
-  padding: 15px 26px 15px 16px;
-  text-align: left;
+  padding: 15px 40px 15px 16px;
   color: var(--ink);
-  border-radius: 18px;
-  text-decoration: none;
   overflow-wrap: anywhere;
 }
+.remove-saved-link { display: flex; margin-top: 0; }
 .library-row .session-live { color: var(--accent); font-weight: 600; }
 .library-row .session-live::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #39b97c; margin: 0 6px 2px 0; }
 .library-row strong { font-weight: 600; }
@@ -134,7 +129,7 @@
   position: absolute;
   width: 7px;
   height: 7px;
-  right: 12px;
+  right: 20px;
   top: calc(50% - 4px);
   border: solid var(--muted);
   border-width: 1px 1px 0 0;
