@@ -169,18 +169,29 @@
     card.focus({ preventScroll: true });
     card.click();
   };
-  const prev = find("#shop-prev");
-  const next = find("#shop-next");
-  function syncRail() {
-    prev.disabled = rail.scrollLeft < 2;
-    next.disabled = rail.scrollLeft + rail.clientWidth >= rail.scrollWidth - 2;
+  function carousel(track, name) {
+    const prev = find("#" + name + "-prev");
+    const next = find("#" + name + "-next");
+    function syncRail() {
+      prev.disabled = track.scrollLeft < 2;
+      next.disabled = track.scrollLeft + track.clientWidth >= track.scrollWidth - 2;
+    }
+    function move(delta) {
+      const step = track.children[1].offsetLeft - track.children[0].offsetLeft;
+      track.scrollBy({ left: delta * step, behavior: smooth() });
+    }
+    prev.onclick = () => move(-1);
+    next.onclick = () => move(1);
+    track.onkeydown = event => {
+      if (event.target !== track || !["ArrowLeft", "ArrowRight"].includes(event.key)) return;
+      event.preventDefault();
+      move(event.key === "ArrowRight" ? 1 : -1);
+    };
+    track.addEventListener("scroll", syncRail, { passive: true });
+    new ResizeObserver(syncRail).observe(track);
   }
-  for (const [button, delta] of [[prev, -1], [next, 1]]) button.onclick = () => {
-    const step = rail.children[1].offsetLeft - rail.children[0].offsetLeft;
-    rail.scrollBy({ left: delta * step, behavior: smooth() });
-  };
-  rail.addEventListener("scroll", syncRail, { passive: true });
-  new ResizeObserver(syncRail).observe(rail);
+  carousel(rail, "shop");
+  carousel(find(".amenity-rail"), "amenities");
 
   const photos = [
     ["assets/gallery/katong-exterior.jpg", "Katong", "East Coast Road", 640, 360],

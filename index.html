@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="booking.css?v=invoices">
   <link rel="stylesheet" href="my-bookings.css?v=single-arrow">
   <link rel="stylesheet" href="discover.css?v=shop-chat">
+  <link rel="stylesheet" href="clubhouse.css?v=1">
   <link rel="stylesheet" href="support.css?v=1">
   <script src="install.js?v=1" defer></script>
   <script src="script.js?v=library" defer></script>
@@ -28,10 +29,14 @@
   <script src="my-bookings.js?v=single-arrow" defer></script>
   <script src="checkout.js?v=invoices" defer></script>
   <script src="support.js?v=shop-chat" defer></script>
-  <script src="discover.js?v=coaching-chat" defer></script>
+  <script src="discover.js?v=outlets" defer></script>
+  <script src="clubhouse.js?v=1" defer></script>
 </head>
 <body>
   <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="map-pin" viewBox="0 0 24 24">
+      <path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.7"/>
+    </symbol>
     <symbol id="arrow" viewBox="0 0 24 24">
       <path d="M4 12h16m-7-7 7 7-7 7"/>
     </symbol>
@@ -281,6 +286,7 @@
           <img class="charcoal" src="assets/entrance/logotype-short-dark.svg" alt="">
         </button>
         <nav aria-label="Explore AnyBirdie">
+          <button data-jump="outlets">Outlets</button>
           <button data-jump="year">Our year</button>
           <button data-jump="how">How it works</button>
           <button data-jump="shop">Shop</button>
@@ -304,6 +310,9 @@
         <h1 id="discover-title">Golf, closer<br>to home.</h1>
         <p>We’re bringing golf to more neighbourhoods across Singapore, with the comfort of a private lounge and a tee time that fits your day.</p>
         <nav class="shortcuts" aria-label="Quick links">
+          <button data-jump="outlets">Outlets</button>
+          <button data-jump="amenities">Amenities</button>
+          <button data-jump="private-suite">Private Suite</button>
           <button data-jump="shop">Shop</button>
           <button data-jump="coaching">Coaching</button>
           <button data-offer="gift-cards">Gift cards</button>
@@ -314,6 +323,85 @@
       </div>
       <img class="lead-image" src="assets/discover/membership.webp" loading="lazy" alt="A golfer finishing a swing in an indoor simulator">
     </div>
+    <section class="width block" id="outlets" aria-labelledby="outlets-title">
+      <div class="venue-heading">
+        <p class="eyebrow">Our clubhouses</p>
+        <h2 id="outlets-title">Two places to play.</h2>
+        <p>AnyBirdie is a self-service indoor golf lounge in Singapore. Book a simulator bay by the session or take the whole clubhouse for your group.</p>
+      </div>
+      <div class="outlet-pair">
+        <article class="outlet-card" data-outlet="kitchener">
+          <button type="button" class="outlet-cover" aria-expanded="false" aria-controls="kitchener-map" aria-label="Show Kitchener map">
+            <img src="assets/gallery/kitchener-exterior.jpg" alt="" loading="lazy">
+            <span class="outlet-caption"><strong>Kitchener</strong><span>147A Kitchener Road</span></span>
+            <span class="outlet-pin" aria-hidden="true"><svg><use href="#map-pin"/></svg></span>
+          </button>
+          <div class="outlet-details" id="kitchener-map" hidden>
+            <div class="street-map">
+              <img src="assets/discover/kitchener-map.svg" alt="Kitchener Road between Serangoon Road and Jalan Besar" loading="lazy">
+            </div>
+          </div>
+        </article>
+        <article class="outlet-card" data-outlet="katong">
+          <button type="button" class="outlet-cover" aria-expanded="false" aria-controls="katong-map" aria-label="Show Katong map">
+            <img src="assets/gallery/katong-exterior.jpg" alt="" loading="lazy">
+            <span class="outlet-caption"><strong>Katong</strong><span>205A East Coast Road</span></span>
+            <span class="outlet-pin" aria-hidden="true"><svg><use href="#map-pin"/></svg></span>
+          </button>
+          <div class="outlet-details" id="katong-map" hidden>
+            <div class="street-map">
+              <img src="assets/discover/katong-map.svg" alt="East Coast Road between Joo Chiat Road and Still Road" loading="lazy">
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+    <section class="width block" id="our-bays" aria-labelledby="bays-title">
+      <div class="venue-heading">
+        <p class="eyebrow">At both outlets</p>
+        <h2 id="bays-title">Pick your bay.</h2>
+        <p>Each clubhouse has two simulators, each with its own impact screen, hitting area and sofa.</p>
+      </div>
+      <div class="bay-pair">
+        <figure>
+          <img src="assets/discover/course-room.webp" alt="Simulator bay with lounge seating and a wide impact screen" loading="lazy">
+          <figcaption><h3>6-seater bay</h3><p>Bring the whole group and take turns on the course.</p></figcaption>
+        </figure>
+        <figure>
+          <img src="assets/gallery/simulator-lounge.jpg" alt="Sofa beside the turf in a golf simulator bay" loading="lazy">
+          <figcaption><h3>4-seater bay</h3><p>Settle in for a solo session or a round with friends.</p></figcaption>
+        </figure>
+      </div>
+    </section>
+    <section id="amenities" class="width block" aria-labelledby="amenities-title">
+      <div class="section-top">
+        <h2 id="amenities-title">Clubhouse amenities</h2>
+        <div class="carousel-controls">
+          <button class="round reverse" id="amenities-prev" aria-label="Previous amenity"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
+          <button class="round" id="amenities-next" aria-label="Next amenity"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
+        </div>
+      </div>
+      <div class="amenity-rail" tabindex="0" role="region" aria-labelledby="amenities-title" aria-roledescription="carousel"></div>
+    </section>
+    <section id="private-suite" class="width block" aria-labelledby="suite-title">
+      <div class="venue-heading">
+        <p class="eyebrow">The Private Suite</p>
+        <h2 id="suite-title">The whole clubhouse, just for you.</h2>
+        <p>Book both bays, the lounge and all the amenities for your private party. Take over one screen and keep playing golf on the other, or use both for your event.</p>
+      </div>
+      <div class="suite-showcase">
+        <div class="suite-stage" role="img" aria-label="3D clubhouse layout with a simulator at each end and back-to-back sofas in the middle">
+          <img src="assets/discover/suite-golf.webp" alt="" loading="lazy">
+        </div>
+        <div class="suite-options">
+          <div class="suite-scenes" role="group" aria-label="Preview a Suite setup"></div>
+          <div class="suite-info">
+            <p aria-live="polite"></p>
+            <button type="button" class="solid" data-book>Make a Booking</button>
+          </div>
+        </div>
+      </div>
+    </section>
     <section class="width block" id="year">
       <div class="section-top"><h2>Year in review</h2><span>2026</span></div>
       <div class="totals">

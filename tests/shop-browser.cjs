@@ -32,6 +32,79 @@ async function fixture(t, width, route = "#discover") {
   return page;
 }
 
+for (const width of [320, 1280]) {
+  test("Discover maps expand, zoom and return to the outlet pair at " + width, async t => {
+    const page = await fixture(t, width);
+    await page.click('.shortcuts [data-jump="outlets"]');
+    assert.deepEqual(await page.locator('#explore > section').evaluateAll(nodes => nodes.slice(0, 5).map(n => n.id)),
+      ["outlets", "our-bays", "amenities", "private-suite", "year"]);
+    const pair = page.locator(".outlet-pair");
+    const cards = pair.locator(".outlet-card");
+    const [left, right] = await Promise.all([cards.first().boundingBox(), cards.last().boundingBox()]);
+    assert.ok(left.y === right.y && left.x + left.width < right.x);
+    for (const [key, address] of [["kitchener", "147A Kitchener Road"], ["katong", "205A East Coast Road"]]) {
+      const card = pair.locator('[data-outlet="' + key + '"]');
+      const cover = card.locator(".outlet-cover");
+      await cover.click();
+      assert.equal(await cover.getAttribute("aria-expanded"), "true");
+      assert.equal((await card.boundingBox()).width, (await pair.boundingBox()).width);
+      const link = card.locator(".map-footer a");
+      assert.equal(await link.getAttribute("target"), "_blank");
+      const url = new URL(await link.getAttribute("href"));
+      assert.equal(url.origin, "https://www.google.com");
+      assert.ok(url.searchParams.get("query").includes(address));
+      const map = card.locator(".street-map img");
+      await map.evaluate(el => el.decode());
+      const initial = (await map.boundingBox()).width;
+      await card.getByLabel("Zoom in").click();
+      assert.ok((await map.boundingBox()).width > initial);
+      await card.getByLabel("Zoom out").click();
+      if (key === "kitchener") await page.keyboard.press("Escape");
+      else await card.locator(".close-map").click();
+      await card.locator(".outlet-details").waitFor({ state: "hidden" });
+      assert.equal(await cover.evaluate(el => el === document.activeElement), true);
+      assert.equal((await card.boundingBox()).width, left.width);
+    }
+    assert.equal(page.url(), root + "#discover");
+  });
+}
+
+test("amenities and all Suite previews are accessible on a small phone", async t => {
+  const page = await fixture(t, 360);
+  await page.click("#explore-theme");
+  await page.click('[data-jump="amenities"]');
+  const rail = page.locator(".amenity-rail");
+  const cards = rail.locator("article");
+  assert.equal(await cards.count(), 8);
+  await page.waitForSelector("#amenities-prev:disabled");
+  for (let index = 0; index < 8; index++) {
+    if (index === 1) await rail.press("ArrowRight");
+    if (index > 1) await page.click("#amenities-next");
+    await page.waitForFunction(i => {
+      const track = document.querySelector(".amenity-rail");
+      const area = track.getBoundingClientRect();
+      const card = track.children[i].getBoundingClientRect();
+      return card.left >= area.left - 1 && card.right <= area.right + 1;
+    }, index);
+    await cards.nth(index).locator("img").evaluate(el => el.decode());
+  }
+  await page.waitForSelector("#amenities-next:disabled");
+  await page.click("#amenities-prev");
+  await page.waitForSelector("#amenities-next:enabled");
+  await page.click('[data-jump="private-suite"]');
+  const buttons = page.locator(".suite-scenes button");
+  const modes = ["golf", "race", "karaoke", "football", "fireworks", "team", "birthday"];
+  for (const [index, mode] of modes.entries()) {
+    await buttons.nth(index).click();
+    await page.waitForSelector('.suite-stage img[src$="suite-' + mode + '.webp"]');
+    await page.locator(".suite-stage img").evaluate(el => el.decode());
+    assert.equal(await page.locator('.suite-scenes [aria-pressed="true"]').count(), 1);
+    assert.equal(await page.locator("#explore").evaluate(el => el.scrollWidth <= el.clientWidth), true);
+  }
+  await page.click("#private-suite [data-book]");
+  await page.waitForSelector(".venues .venue");
+});
+
 const offers = [
   ["gift-cards", "Gift cards", "gift card"],
   ["packages", "Session packages", "session packages"],
