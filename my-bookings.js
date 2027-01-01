@@ -147,7 +147,7 @@ const myBookings = (() => {
   function lookupForm(hasBookings) {
     const root = add(content, hasBookings ? "details" : "section", "", "lookup");
     if (hasBookings) add(root, "summary", "Find bookings");
-    add(root, "p", "Only bookings linked to this PIN will appear. For older bookings, set the same PIN through each original HyperScheduling link.");
+    add(root, "p", "Each search adds bookings linked to that PIN. If you used another PIN, search again to add those bookings too.");
     const form = add(root, "form");
     form.autocomplete = "off";
     const modes = add(form, "div", "", "lookup-method");
@@ -177,11 +177,10 @@ const myBookings = (() => {
     Object.assign(pin, { id: "lookup-pin", type: "password", inputMode: "numeric", required: true,
       minLength: 4, maxLength: 4, pattern: "[0-9]{4}", autocomplete: "off" });
     pin.oninput = () => { pin.value = pin.value.replace(/\D/g, "").slice(0, 4); };
-    if (hasBookings) add(form, "p", "A successful search replaces the saved list and private links on this browser.", "library-small");
     const note = status(form);
     const submit = add(form, "button", "Find my bookings", "solid");
     submit.type = "submit";
-    add(form, "p", "Anyone using this browser can manage saved bookings for 30 days.", "library-small");
+    add(form, "p", "Anyone using this browser can manage saved bookings. Use Forget saved bookings to clear them on this device.", "library-small");
     form.onsubmit = async event => {
       event.preventDefault();
       if (pending || !form.reportValidity()) return;
@@ -195,13 +194,9 @@ const myBookings = (() => {
       submit.classList.add("working");
       for (const el of form.elements) el.disabled = true;
       try {
-        await library.lookup(credentials, controller.signal);
+        const matches = await library.lookup(credentials, controller.signal);
         if (controller.signal.aborted) return;
-        if (!library.unsaved) {
-          try { clearLinks(); }
-          catch { return render("Imported bookings. We couldn’t remove older private links from this browser."); }
-        }
-        render(library.data.items.length ? "" : "No bookings are linked to this PIN yet.");
+        render(matches ? "" : "No bookings are linked to this PIN yet. Set a PIN through your original HyperScheduling link.");
       } catch (error) {
         if (controller.signal.aborted) return;
         pending = null;
@@ -242,19 +237,16 @@ const myBookings = (() => {
       }
     }
     const now = Date.now();
-    let next = library.data.saved_at + 30 * 86400000;
+    let next = Infinity;
     for (const row of current) next = Math.min(next, Date.parse(row.end_time));
     if (upcoming.length) next = Math.min(next, Date.parse(upcoming[0].start_time));
-    clock = setTimeout(() => {
-      if (Date.now() >= library.data.saved_at + 30 * 86400000) { library.read(); render(); }
-      else groups(list);
-    }, Math.min(2147483647, Math.max(10, next - now + 5)));
+    if (Number.isFinite(next)) clock = setTimeout(() => groups(list), Math.min(2147483647, Math.max(10, next - now + 5)));
   }
 
   function render(message) {
     screen("My Bookings");
     let links = [];
-    try { if (!library.unsaved) links = entries(); }
+    try { links = entries(); }
     catch { storage.textContent = "Browser storage is unavailable. Keep your original confirmation links."; }
     const saved = library.data;
     if (message) status(content, message);

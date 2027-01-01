@@ -18,7 +18,13 @@ function saveBookingLibrary(scope, result, storage = globalThis.localStorage) {
   storage.setItem(key(scope), JSON.stringify(value)); return value;
 }
 function readBookingLibrary(scope, storage = globalThis.localStorage) {
-  try { const value = JSON.parse(storage.getItem(key(scope))); if (value?.version === 1 && Date.now() - value.saved_at < 30 * 86400000 && Array.isArray(value.items) && value.items.length <= 20000 && value.items.every(b => typeof b.id === 'string' && typeof b.start_time === 'string' && typeof b.end_time === 'string' && typeof b.manage_token === 'string')) return value; } catch { /* Unavailable/corrupt storage does not block online access. */ }
+  // AnyBirdie keeps the SDK format, with no age limit on the local copy.
+  try {
+    const value = JSON.parse(storage.getItem(key(scope)));
+    if (value?.version === 1 && Number.isFinite(value.saved_at) && Array.isArray(value.items) &&
+        value.items.every(b => typeof b.id === 'string' && typeof b.start_time === 'string' &&
+          typeof b.end_time === 'string' && typeof b.manage_token === 'string')) return value;
+  } catch { /* Unavailable/corrupt storage does not block online access. */ }
   try { storage.removeItem(key(scope)); } catch {} return null;
 }
 function forgetBookingLibrary(scope, storage = globalThis.localStorage) { storage.removeItem(key(scope)); }

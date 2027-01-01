@@ -33,8 +33,7 @@ function createBookingLibrary(config) {
       try { data = sdk.readBookingLibrary(scope); }
       catch { data = null; }
     }
-    if (data && (Date.now() - data.saved_at >= 30 * 86400000 ||
-        !data.items.every(row => valid(row, data.org_id)))) data = null;
+    if (data && !data.items.every(row => valid(row, data.org_id))) data = null;
     return data;
   }
 
@@ -87,8 +86,18 @@ function createBookingLibrary(config) {
       return list;
     });
     signal.throwIfAborted();
-    retryKeys.clear();
-    commit(result);
+    if (!result.items.length) return 0;
+    // Merge only after validating every page. The booking ID is stable across
+    // contact methods and PIN changes. Never index the cache by credentials.
+    const saved = read();
+    if (saved && saved.org_id !== result.org_id) throw new Error("Booking organization changed");
+    const merged = new Map(saved?.items.map(row => [row.id, row]));
+    for (const row of result.items) {
+      const previous = merged.get(row.id);
+      if (!previous || row.version >= previous.version) merged.set(row.id, row);
+    }
+    commit({ ...result, items: [...merged.values()] });
+    return result.items.length;
   }
 
   async function manage(booking, action, payload, signal) {

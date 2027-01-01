@@ -88,16 +88,16 @@ async function fixture(t, width = 360) {
   await page.goto(root + "#my-bookings");
   await page.waitForSelector("#booking-history[open]");
   const click = name => page.getByRole("button", { name, exact: true }).click();
-  async function search(byPhone = false) {
+  async function search(byPhone = false, pin = "0042", number = "012 345 6789") {
     if (!await page.isVisible("#lookup-pin")) await page.click(".lookup summary");
     if (byPhone) {
       await click("Phone");
       await page.click("#booking-history .dial");
       await page.fill("#lookup-country-menu input", "Malaysia");
       await page.click("#lookup-dial-MY");
-      await page.fill("#lookup-phone", "012 345 6789");
+      await page.fill("#lookup-phone", number);
     } else await page.fill("#lookup-email", "customer@example.invalid");
-    await page.fill("#lookup-pin", "0042");
+    await page.fill("#lookup-pin", pin);
     await click("Find my bookings");
   }
   const cache = () => page.evaluate(key => JSON.parse(localStorage.getItem(key)), cacheKey);
@@ -175,7 +175,7 @@ test("invalid PIN, list changes, incomplete pages and throttling preserve the pr
   assert.deepEqual(await cache(), start);
 });
 
-test("a dropped lookup reuses its key and only a completed import replaces the customer", async t => {
+test("a dropped lookup reuses its key and only a completed import adds bookings", async t => {
   const { page, scenario, search, calls, cache, imported } = await fixture(t);
   await search(); await imported();
   scenario.first = [booking("different", 30)];
@@ -186,7 +186,57 @@ test("a dropped lookup reuses its key and only a completed import replaces the c
   scenario.dropLookup = false;
   await search(); await page.waitForSelector('[data-booking="different"]');
   assert.equal(key, calls.at(-1).key);
-  assert.deepEqual((await cache()).items.map(b => b.id), ["different"]);
+  assert.deepEqual((await cache()).items.map(b => b.id), [...rows.map(b => b.id), "different"]);
+});
+
+test("two PINs on one phone and another number stack, refresh and survive a reload", async t => {
+  const { page, scenario, calls, search, cache, imported, fits } = await fixture(t, 320);
+  const first = booking("first", 26), second = booking("second", 28), third = booking("third", 30);
+  scenario.first = [first];
+  await search(true); await imported();
+  scenario.first = [second];
+  await search(true, "0078");
+  await page.waitForSelector('[data-booking="second"]');
+  assert.equal(calls[0].body.phone, calls[1].body.phone);
+  assert.equal(calls[1].body.pin, "0078");
+  assert.equal(await page.locator(".library-row").count(), 2);
+  scenario.first = [third];
+  await search(true, "0011", "012 345 1234");
+  await page.waitForSelector('[data-booking="third"]');
+  assert.notEqual(calls[2].body.phone, calls[0].body.phone);
+  scenario.first = [{ ...first, version: 3, service_name: "Updated first", manage_token: "renewed-access" }];
+  await search(true);
+  await page.getByText("Updated first").waitFor();
+  assert.equal((await cache()).items.find(b => b.id === first.id).manage_token, "renewed-access");
+  const beforeEmpty = await cache();
+  scenario.first = [];
+  await search(true, "0099");
+  await page.getByText(/No bookings are linked/).waitFor();
+  assert.deepEqual(await cache(), beforeEmpty);
+  await page.reload(); await imported();
+  assert.equal(await page.locator(".library-row").count(), 3);
+  assert.deepEqual((await cache()).items.map(b => b.id), ["first", "second", "third"]);
+  assert.doesNotMatch(await page.evaluate(() => JSON.stringify([localStorage, sessionStorage])),
+    /60123456789|60123451234|lookup-secret|"pin"|"0078"|"0011"/);
+  await fits();
+});
+
+test("searches retain original confirmation links until the customer forgets them", async t => {
+  const { page, search, click, cache } = await fixture(t);
+  const key = "anybirdie.booking-link.v1.original";
+  await page.evaluate(([key, line]) => localStorage.setItem(key, JSON.stringify(line)), [key, {
+    venue: "katong", bay: 1, mode: "course", minutes: 60, start_time: at(3), end_time: at(4),
+    url: "https://example.invalid/manage/original"
+  }]);
+  await page.reload();
+  await page.waitForSelector(".saved-session a");
+  await search(); await page.waitForSelector(".library-groups");
+  assert.equal(await page.getAttribute(".saved-session a", "href"), "https://example.invalid/manage/original");
+  page.once("dialog", d => d.accept());
+  await click("Forget saved bookings");
+  await page.waitForSelector("#lookup-pin");
+  assert.equal(await cache(), null);
+  assert.equal(await page.evaluate(key => localStorage.getItem(key), key), null);
 });
 
 test("rescheduling uses the server pair and version, preserves import time and survives a lost response", async t => {
@@ -299,7 +349,7 @@ test("blocked storage permits an in-memory import and displays a warning", async
   await page.getByRole("button", { name: "Reschedule" }).waitFor();
 });
 
-test("expired SDK cache is forgotten and browser navigation never repeats a lookup", async t => {
+test("old libraries survive beyond 30 days and navigation never repeats a lookup", async t => {
   const { page, calls, search, imported, cache, click } = await fixture(t, 320);
   await search(); await imported();
   await click("Close My Bookings");
@@ -310,11 +360,12 @@ test("expired SDK cache is forgotten and browser navigation never repeats a look
   await page.goForward(); await imported();
   await page.evaluate(key => {
     const saved = JSON.parse(localStorage.getItem(key));
-    saved.saved_at -= 31 * 86400000;
+    saved.saved_at -= 730 * 86400000;
     localStorage.setItem(key, JSON.stringify(saved));
   }, cacheKey);
   await page.reload();
-  await page.waitForSelector("#lookup-pin");
-  assert.equal(await cache(), null);
+  await imported();
+  assert.equal((await cache()).items.length, rows.length);
+  assert.ok((await cache()).saved_at < now - 729 * 86400000);
   assert.equal(calls.length, 3);
 });
