@@ -20,6 +20,7 @@
     const target = document.getElementById(button.dataset.jump);
     if (target.id === "shop") rail.scrollLeft = 0;
     focusSection(target);
+    if (target.id === "gallery") return target.querySelector('[aria-pressed="true"]').focus({ preventScroll: true });
     if (target !== explore) target.tabIndex = -1;
     target.focus({ preventScroll: true });
   };
@@ -194,33 +195,113 @@
   carousel(find(".amenity-rail"), "amenities");
 
   const photos = [
-    ["assets/gallery/katong-exterior.jpg", "Katong", "East Coast Road", 640, 360],
-    ["assets/gallery/private-suite.jpg", "Lounge", "Clubhouse lounge", 1500, 2000],
-    ["assets/discover/course-room.webp", "Bay 1", "Bay 1 · Example layout", 1209, 680],
-    ["assets/discover/pantry.webp", "Pantry", "Pantry · Concept image", 900, 1125],
-    ["assets/gallery/kitchener-exterior.jpg", "Kitchener", "Kitchener Road", 1500, 939],
-    ["assets/gallery/simulator-lounge.jpg", "Bay 2", "Bay 2 · Example layout", 1500, 2000],
-    ["assets/discover/tee-box.webp", "Bay 1", "Bay 1 · Example session", 1300, 1948],
-    ["assets/discover/membership.webp", "Bay 2", "Bay 2 · Concept image", 900, 1125]
+    { src: "assets/gallery/photos/friends-on-the-course.webp", width: 1086, height: 1448, tags: ["Kitchener", "Bay 1"],
+      caption: "Kitchener · A round with friends", alt: "Three friends watch a golfer finish a swing in Bay 1 at Kitchener." },
+    { src: "assets/gallery/photos/bay-one-sofa-view.webp", width: 1672, height: 940, tags: ["Kitchener", "Bay 1"],
+      caption: "Kitchener · Bay 1", alt: "The Bay 1 screen and hitting mat seen from the sofa." },
+    { src: "assets/gallery/photos/ready-to-putt.webp", width: 1280, height: 1280, tags: [],
+      caption: "Ready to putt", alt: "A putter beside a ball on the turf, with the launch monitor behind it." },
+    { src: "assets/gallery/photos/kitchener-team-night.webp", width: 1122, height: 1402, tags: ["Kitchener", "Events"],
+      caption: "Kitchener · Team night", alt: "Colleagues pose on the simulator mat after a team event." },
+    { src: "assets/gallery/photos/lounge-between-bays.webp", width: 1600, height: 901, tags: ["Kitchener", "Bay 1", "Bay 2"],
+      caption: "Kitchener · Between the bays", alt: "The seating area between Bay 1 and Bay 2, seen from beside the turf." },
+    { src: "assets/gallery/photos/bay-two-fairway.webp", width: 1200, height: 1600, tags: ["Kitchener", "Bay 2"],
+      caption: "Kitchener · Bay 2", alt: "A projected fairway framed by fluted timber panels and clubs." },
+    { src: "assets/gallery/katong-exterior.jpg", width: 640, height: 360, tags: ["Katong"],
+      caption: "Katong · East Coast Road", alt: "The Katong clubhouse in a row of shophouses on East Coast Road." },
+    { src: "assets/gallery/photos/katong-follow-through.webp", width: 854, height: 1280, tags: ["Katong", "Bay 1", "Bay 2"],
+      caption: "Katong · Bay 2", alt: "A golfer completes a swing in Bay 2 beyond the sofa in Bay 1." },
+    { src: "assets/gallery/photos/kitchener-clubhouse.webp", width: 1448, height: 1086, tags: ["Kitchener", "Bay 1", "Bay 2"],
+      caption: "Kitchener · The clubhouse", alt: "Looking from Bay 1 across the central lounge towards the Bay 2 screen." },
+    { src: "assets/gallery/photos/dual-monitors.webp", width: 1360, height: 766, tags: ["Kitchener", "Bay 2"],
+      caption: "Kitchener · Shot data", alt: "The two Bay 2 monitors show shot statistics and the course." },
+    { src: "assets/gallery/photos/kitchener-corporate-event.webp", width: 1254, height: 1254, tags: ["Kitchener", "Events"],
+      caption: "Kitchener · Corporate gathering", alt: "A group of colleagues gathers in front of the Kitchener impact screen." },
+    { src: "assets/gallery/photos/bay-two-lounge.webp", width: 1200, height: 1600, tags: ["Kitchener", "Bay 2"],
+      caption: "Kitchener · Bay 2 lounge", alt: "Blue cushions, a coffee table and the leather bench in front of Bay 1." },
+    { src: "assets/gallery/photos/bay-one-corner.webp", width: 1672, height: 941, tags: ["Kitchener", "Bay 1"],
+      caption: "Kitchener · From the screen", alt: "A wide view across the hitting mat from the corner of Bay 1." },
+    { src: "assets/gallery/photos/between-rounds.webp", width: 1672, height: 941, tags: [],
+      caption: "Between rounds", alt: "A golfer relaxes on the sofa beside two bags of clubs." },
+    { src: "assets/gallery/photos/clubs-at-bay-one.webp", width: 1086, height: 1448, tags: ["Kitchener", "Bay 1", "Bay 2"],
+      caption: "Kitchener · Clubs at Bay 1", alt: "The lounge and Bay 2 screen seen past a bag of clubs at Bay 1." },
+    { src: "assets/gallery/kitchener-exterior.jpg", width: 1500, height: 939, tags: ["Kitchener"],
+      caption: "Kitchener · Kitchener Road", alt: "The Kitchener Road shophouse entrance." },
+    { src: "assets/gallery/photos/pantry-seating.webp", width: 1672, height: 941, tags: ["Kitchener", "Pantry", "Bay 1"],
+      caption: "Kitchener · Pantry seating", alt: "A view across the seating area towards Bay 1 from the kitchenette." },
+    { src: "assets/gallery/photos/bay-two-seating.webp", width: 1200, height: 1600, tags: ["Kitchener", "Bay 2"],
+      caption: "Kitchener · A seat by the green", alt: "The sofa in Bay 2 with the leather bench and clubs in the background." },
+    { src: "assets/gallery/photos/members-johor-bahru.webp", width: 1448, height: 1086, tags: ["Events"],
+      caption: "Members’ trip · Johor Bahru", alt: "Six golfers pose beside the Horizon Hills Golf and Country Club sign." },
+    { src: "assets/gallery/photos/bay-one-club-rack.webp", width: 1200, height: 1600, tags: ["Kitchener", "Bay 1", "Bay 2"],
+      caption: "Kitchener · The club rack", alt: "A close view past the Bay 1 clubs and sofa towards Bay 2." },
+    { src: "assets/gallery/photos/bay-one-hitting-mat.webp", width: 1448, height: 1086, tags: ["Kitchener", "Bay 1", "Bay 2"],
+      caption: "Kitchener · On the mat", alt: "The Bay 1 hitting mat, club rack and lounge with Bay 2 in the distance." }
   ];
   const viewer = find("#photo-view");
-  for (const [src, tag, name, width, height] of photos) {
+  const full = viewer.querySelector("img");
+  const grid = find(".masonry");
+  let visiblePhotos = photos;
+  let currentPhoto;
+  function showPhoto(photo) {
+    currentPhoto = photo;
+    const { src, width, height, caption, alt } = photo;
+    viewer.style.setProperty("--photo-ratio", width / height);
+    full.alt = alt;
+    full.src = src;
+    find("#photo-caption").textContent = caption;
+    find("#photo-count").textContent = (visiblePhotos.indexOf(photo) + 1) + " / " + visiblePhotos.length;
+    viewer.querySelector(".carousel-controls").hidden = visiblePhotos.length === 1;
+    if (!viewer.open) viewer.showModal();
+    else if (!reduced.matches) full.animate([{ opacity: .3 }, { opacity: 1 }], 220);
+  }
+  function stepPhoto(direction) {
+    const total = visiblePhotos.length;
+    if (total < 2) return;
+    const index = visiblePhotos.indexOf(currentPhoto);
+    showPhoto(visiblePhotos[(index + direction + total) % total]);
+  }
+  find("#photo-prev").onclick = () => stepPhoto(-1);
+  find("#photo-next").onclick = () => stepPhoto(1);
+  viewer.onkeydown = event => {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    event.preventDefault();
+    stepPhoto(event.key === "ArrowRight" ? 1 : -1);
+  };
+  let swipeStart;
+  full.ontouchstart = event => { swipeStart = event.touches.length === 1 ? event.touches[0] : null; };
+  full.ontouchend = event => {
+    if (!swipeStart) return;
+    const end = event.changedTouches[0];
+    const dx = end.clientX - swipeStart.clientX;
+    const dy = end.clientY - swipeStart.clientY;
+    swipeStart = null;
+    if (Math.abs(dx) > Math.max(45, Math.abs(dy) * 1.5)) stepPhoto(dx < 0 ? 1 : -1);
+  };
+  const tiles = photos.map(photo => {
+    const { src, width, height, caption } = photo;
     const tile = document.createElement("button");
     tile.className = "tile";
-    tile.dataset.tag = tag;
-    tile.innerHTML = `<img loading="lazy" width="${width}" height="${height}" src="${src}" alt=""><span>${name}</span>`;
-    tile.onclick = () => {
-      viewer.querySelector("img").src = src;
-      viewer.querySelector("img").alt = name;
-      viewer.querySelector("p").textContent = name;
-      viewer.showModal();
-    };
-    find(".masonry").append(tile);
-  }
+    tile.setAttribute("aria-haspopup", "dialog");
+    const preview = new Image(width, height);
+    preview.alt = "";
+    preview.loading = "lazy";
+    // The standalone HTML already contains the full photo as a data URL.
+    preview.src = src.startsWith("data:") ? src : src.replace("/photos/", "/thumbs/");
+    const label = document.createElement("span");
+    label.textContent = caption;
+    tile.append(preview, label);
+    tile.onclick = () => showPhoto(photo);
+    grid.append(tile);
+    return tile;
+  });
   for (const filter of all(".filters button")) filter.onclick = () => {
     for (const other of all(".filters button")) other.setAttribute("aria-pressed", filter === other);
-    for (const tile of all(".tile")) tile.hidden = filter.textContent !== "All" && filter.textContent !== tile.dataset.tag;
-    if (!reduced.matches) find(".masonry").animate([{ opacity: .15 }, { opacity: 1 }], { duration: 260 });
+    const tag = filter.textContent;
+    visiblePhotos = photos.filter(photo => tag === "All" || photo.tags.includes(tag));
+    grid.classList.toggle("single", visiblePhotos.length === 1);
+    tiles.forEach((tile, index) => { tile.hidden = !visiblePhotos.includes(photos[index]); });
+    if (!reduced.matches) grid.animate([{ opacity: .15 }, { opacity: 1 }], { duration: 260 });
   };
   for (const dialog of all("dialog")) {
     dialog.querySelector(".dismiss").onclick = () => dialog.close();

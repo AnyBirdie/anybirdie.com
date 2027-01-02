@@ -108,9 +108,14 @@
 .explorer .filters { gap: 8px; flex-wrap: wrap; margin-bottom: 28px; }
 .explorer .filters button:hover { border-color: var(--ink); }
 .masonry { columns: 3; column-gap: var(--gap); }
-.tile { display: block; width: 100%; margin: 0 0 var(--gap); break-inside: avoid; position: relative; border-radius: var(--curve); overflow: hidden; }
-.tile:hover img { transform: scale(1.04); }
-.tile span { position: absolute; bottom: 0; left: 0; right: 0; color: #fff; font-size: .95rem; text-align: left; padding: 70px 21px 19px; background: linear-gradient(transparent, #000c); }
+.masonry.single { columns: 1; max-width: 800px; }
+.tile { display: block; width: 100%; margin: 0 0 var(--gap); break-inside: avoid; position: relative; border-radius: var(--curve); overflow: hidden; background: var(--card); cursor: zoom-in; }
+.tile span { position: absolute; bottom: 0; left: 0; right: 0; color: #fff; font-size: .95rem; text-align: left; padding: 70px 21px 19px; background: linear-gradient(transparent, #000c); opacity: 0; transition: opacity .3s; }
+.tile:focus-visible span { opacity: 1; }
+@media (hover: hover) {
+  .tile:hover img { transform: scale(1.04); }
+  .tile:hover span { opacity: 1; }
+}
 .explorer dialog {
   width: min(90vw, 460px); max-width: 92vw; border: 1px solid var(--line); padding: 0; max-height: 88dvh; color: var(--ink);
   background: var(--card); border-radius: var(--curve); scrollbar-width: thin; animation: popup .25s ease both;
@@ -123,11 +128,18 @@
 #product-chat { display: flex; align-items: center; justify-content: center; gap: 9px; margin-top: 10px; min-height: 46px; padding-inline: 12px; }
 #product-chat svg { width: 19px; height: 19px; stroke: currentColor; fill: none; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.65; }
 .dismiss { position: absolute; right: 15px; top: 15px; border-color: #fff6; background: #000b; color: white; }
-#photo-view { width: fit-content; }
-#photo-view img { object-fit: contain; max-height: 76dvh; }
-#photo-view p { padding: 14px 22px; }
+#photo-view { width: clamp(min(330px, 92vw), calc(72dvh * var(--photo-ratio)), min(1120px, 92vw)); }
+#photo-view img { aspect-ratio: var(--photo-ratio); max-height: min(72dvh, calc(88dvh - 106px)); object-fit: contain; background: #000; touch-action: pan-y pinch-zoom; }
+#photo-view .dismiss { background: #000a; color: white; }
+.photo-footer { display: flex; justify-content: space-between; gap: 12px; align-items: center; padding: 15px 20px; }
+.photo-footer .carousel-controls { gap: 8px; }
+#photo-caption { font-size: .98rem; line-height: 1.35; font-weight: 500; color: var(--ink); }
+#photo-count { color: var(--muted); font-size: .8rem; font-variant-numeric: tabular-nums; }
 .explore-end { border-top: 1px solid var(--line); padding-block: 36px; flex-wrap: wrap; }
 .explore-end a { color: inherit; }
+@media(min-width: 1001px) {
+  .shortcuts [data-jump="gallery"] { display: none; }
+}
 @media(max-width: 1000px) {
   .explorer .width { width: 88%; }
   .explore-header nav { display: none; }
@@ -154,6 +166,8 @@
   .totals span { font-size: .9rem; }
   .offer { flex-basis: min(80%, 360px); }
   .tile span { font-size: .8rem; padding: 40px 12px 14px; }
+  .photo-footer { padding: 12px 15px; }
+  #photo-caption { font-size: .9rem; }
   .explore-end { justify-content: center; flex-direction: column; }
   .explorer .filters button { padding: 8px 14px; }
   .explore-header .solid { font-size: .875rem; padding: 10px 14px; }
@@ -174,6 +188,8 @@
   .explore-header .solid { padding-inline: 10px; font-size: .8rem; }
   .totals, .local { grid-template-columns: minmax(0,1fr); }
   .local { padding: 18px; }
+  .explorer .filters { gap: 6px; }
+  .explorer .filters button { min-width: 40px; padding-inline: 8px; font-size: .82rem; }
   .masonry { columns: 1; }
   .offer { flex-basis: 92%; }
 }

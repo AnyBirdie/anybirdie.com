@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="styles.css?v=support">
   <link rel="stylesheet" href="booking.css?v=invoices">
   <link rel="stylesheet" href="my-bookings.css?v=single-arrow">
-  <link rel="stylesheet" href="discover.css?v=shop-chat">
+  <link rel="stylesheet" href="discover.css?v=gallery">
   <link rel="stylesheet" href="clubhouse.css?v=1">
   <link rel="stylesheet" href="support.css?v=1">
   <script src="install.js?v=1" defer></script>
@@ -29,7 +29,7 @@
   <script src="my-bookings.js?v=single-arrow" defer></script>
   <script src="checkout.js?v=invoices" defer></script>
   <script src="support.js?v=shop-chat" defer></script>
-  <script src="discover.js?v=outlets" defer></script>
+  <script src="discover.js?v=gallery" defer></script>
   <script src="clubhouse.js?v=1" defer></script>
 </head>
 <body>
@@ -318,6 +318,7 @@
           <button data-offer="gift-cards">Gift cards</button>
           <button data-offer="packages">Packages</button>
           <button data-book>Sessions</button>
+          <button data-jump="gallery">Gallery</button>
         </nav>
         <button class="explore-link" data-jump="how">Find out how it works <span class="round"><svg aria-hidden="true"><use href="#arrow"/></svg></span></button>
       </div>
@@ -467,11 +468,12 @@
         <button class="solid" id="coaching-chat" type="button">Enquire about coaching</button>
       </div>
     </section>
-    <section id="gallery" class="width block">
-      <div class="section-top"><h2>Inside our outlets</h2></div>
+    <section id="gallery" class="width block" aria-labelledby="gallery-title">
+      <div class="section-top"><h2 id="gallery-title">Life at AnyBirdie</h2></div>
       <div class="filters" role="group" aria-label="Filter gallery">
         <button aria-pressed="true">All</button><button aria-pressed="false">Katong</button><button aria-pressed="false">Kitchener</button>
         <button aria-pressed="false">Pantry</button><button aria-pressed="false">Bay 1</button><button aria-pressed="false">Bay 2</button>
+        <button aria-pressed="false">Events</button>
       </div>
       <div class="masonry"></div>
     </section>
@@ -495,9 +497,19 @@
       </div>
       <button class="round dismiss" aria-label="Close details">×</button>
     </dialog>
-    <dialog id="photo-view" aria-label="Gallery photo">
-      <img alt=""><p></p>
+    <dialog id="photo-view" aria-labelledby="photo-caption">
+      <img alt="">
       <button class="round dismiss" aria-label="Close photo">×</button>
+      <div class="photo-footer">
+        <div aria-live="polite" aria-atomic="true">
+          <p id="photo-caption"></p>
+          <span id="photo-count"></span>
+        </div>
+        <div class="carousel-controls">
+          <button class="round reverse" id="photo-prev" aria-label="Previous photo"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
+          <button class="round" id="photo-next" aria-label="Next photo"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
+        </div>
+      </div>
     </dialog>
   </div>
   <section class="home chat-page" id="chat" aria-labelledby="chat-title" tabindex="-1" hidden>

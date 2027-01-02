@@ -30,7 +30,9 @@ The hero shortcuts lead to outlets, amenities, the Private Suite, the shop, coac
 
 Each Shop card opens a photo, description and **Ask in support chat** button. The button posts one product-specific question to the local guide. The guide suggests details to include and offers an email draft containing the question and any follow-up details. Going back restores the Shop card. Browser history and refresh never post a new question.
 
-The walkthrough adapts the supplied simulator demo. It loads as the section approaches the viewport and includes a text alternative for reduced motion. The arrival scene illustrates access via the booking link and automatic setup before arrival. The shop shows a single [AnyBirdie gift card](assets/discover/gift-card-metal.webp). The lifestyle and pantry concepts are generated illustrations. The gallery identifies illustrative bay assignments separately from the two outlet exteriors.
+The walkthrough adapts the supplied simulator demo. It loads as the section approaches the viewport and includes a text alternative for reduced motion. The arrival scene illustrates access via the booking link and automatic setup before arrival. The shop shows a single [AnyBirdie gift card](assets/discover/gift-card-metal.webp).
+
+The Discover gallery features supplied venue, event and trip photos, including AI-retouched interiors and portraits with altered faces. It keeps both original exterior views. Each WebP in `assets/gallery/photos` has a preview of the same name in `assets/gallery/thumbs`. The standalone HTML reuses its embedded full images for previews. Captions, dimensions and overlapping filters live in `discover.js`. The viewer follows the selected filter for buttons, arrow keys and swipes.
 
 ## Live booking
 

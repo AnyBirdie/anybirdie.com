@@ -105,6 +105,45 @@ test("amenities and all Suite previews are accessible on a small phone", async t
   await page.waitForSelector(".venues .venue");
 });
 
+test("gallery loads previews, filters by outlet and bay, and steps through only the matching photos", async t => {
+  const page = await fixture(t, 375);
+  await page.click('.shortcuts [data-jump="gallery"]');
+  const tiles = page.locator(".masonry .tile:visible");
+  const dialog = page.locator("#photo-view");
+  const filter = name => page.locator(".filters").getByRole("button", { name, exact: true }).click();
+  const photo = dialog.locator("img");
+  assert.equal(await tiles.count(), 21);
+  assert.equal(await tiles.locator('img[src*="/thumbs/"]').count(), 19);
+  await tiles.locator("img").evaluateAll(images => Promise.all(images.map(img => {
+    img.loading = "eager";
+    return img.decode();
+  })));
+  await filter("Katong");
+  assert.equal(await tiles.count(), 2);
+  await filter("Bay 2");
+  assert.equal(await tiles.filter({ hasText: "Katong · Bay 2" }).count(), 1);
+  await filter("Kitchener");
+  assert.equal(await tiles.filter({ hasText: "Katong" }).count(), 0);
+  await filter("Events");
+  assert.equal(await tiles.count(), 3);
+  await tiles.first().click();
+  await photo.evaluate(img => img.decode());
+  assert.match(await photo.getAttribute("src"), /photos\/kitchener-team-night\.webp$/);
+  await page.keyboard.press("ArrowLeft");
+  assert.equal(await page.innerText("#photo-count"), "3 / 3");
+  assert.match(await page.innerText("#photo-caption"), /Johor Bahru/);
+  await page.click("#photo-next");
+  assert.equal(await page.innerText("#photo-count"), "1 / 3");
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "hidden" });
+  await filter("Pantry");
+  await tiles.first().click();
+  assert.equal(await dialog.locator(".carousel-controls").isVisible(), false);
+  await page.click("#photo-view .dismiss");
+  await filter("All");
+  assert.equal(await tiles.count(), 21);
+});
+
 const offers = [
   ["gift-cards", "Gift cards", "gift card"],
   ["packages", "Session packages", "session packages"],
